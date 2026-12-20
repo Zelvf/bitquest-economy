@@ -26,10 +26,12 @@ function makeWorld(variant=0,previous){
  foes:spawns.map(([x,z,kind='Gloomling',y=columnTop(x|0,z|0)],i)=>({i,kind,x,y,z,hx:x,hy:y,hz:z,hp:species[kind].hp,dead:0,hit:-10,wind:0}))}
  setup(state)
  state.drops??=[]
+ state.minePool??=50000
  for(const [k,v] of Object.entries(state.edits))world[k]=v
  const active=new Map(),{foes,claims,crops}=state
  function join(id){
  const p=state.players[id]??=profile(id)
+ p.mined??=0;p.blocksMined??=0
  Pack.sync(p)
  if(collide(p.x,p.y,p.z))home(p)
  active.set(id,{p,input:{},next:0});return p
@@ -146,6 +148,14 @@ function makeWorld(variant=0,previous){
  inv[id]--;p.stats.placed++;change(x,y,z,id);return 'Placed'
  }
  p.cool=state.time+(hand===0?(p.upgrade?.18:.36):.68)
+ if(type===20){
+  if(hand!==0)return 'Use the sunpick for Bitcoin ore'
+  if(state.minePool<50)return 'Test mining pool empty'
+  change(x,y,z,0)
+  state.minePool-=50;p.mined+=50;p.blocksMined++
+  record(state,p,50,'Bitcoin ore',{mining:true})
+  return 'Bitcoin ore · +50 mined test sats'
+ }
  if(![6,11,12,13].includes(type))inv[type]=(inv[type]||0)+1
  if(type===7)p.stats.dug++
  change(x,y,z,0)

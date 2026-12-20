@@ -66,6 +66,6 @@ t('full pack keeps overflow until space opens',()=>{
 t('chat server assigns sender, limits bursts and rejects control codes and long text',()=>{
  const s={p:{id:5}}
  a.equal(chat(s,{text:'a'.repeat(161)}),undefined)
- a.deepEqual(chat(s,{sender:99,text:'Hi\nthere\u202e'},1000),{kind:'chat',sender:5,text:'Hi there'})
+ a.deepEqual(chat(s,{sender:99,text:'Hi\nthere\u202e'},1000),{kind:'chat',sender:5,username:undefined,text:'Hi there'})
  a.equal(chat(s,{text:'Spam'},1010),undefined);a.equal(chat(s,{text:'OK'},2000).sender,5)
 })

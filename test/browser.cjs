@@ -18,6 +18,7 @@ async function check(url){
   tab.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   tab.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,160))})
   await tab.goto(url)
+ await require('./join.cjs')(tab)
   await tab.waitForFunction(()=>typeof ready!=='undefined'&&ready)
   assert.equal(await tab.evaluate(()=>privateNode),local)
   return tab
@@ -53,7 +54,7 @@ async function check(url){
  assert.equal(await b.evaluate(()=>coins),1100)
  console.log('PASS player payment, escrow, sale and fee')
  await click(b,'Transfer')
- await b.getByLabel(/minimum 500/).fill('500');await click(b,'Withdraw');await status(b,/Withdrawal confirmed/)
+ await b.getByLabel(/minimum 500/).fill('500');await click(b,'Return credits');await status(b,/Withdrawal confirmed/)
  assert.equal(await b.evaluate(()=>coins),600)
  await click(b,'History')
  if(local)assert.match(await b.locator('#content').innerText(),/Confirmed · block/)

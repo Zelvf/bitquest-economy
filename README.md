@@ -2,7 +2,7 @@
 
 [Play Vale](https://bitquest-economy.opensa.workers.dev/) · [Play Ridge](https://bitquest-economy.opensa.workers.dev/?world=Ridge)
 
-A browser voxel game with two separate test environments. All balances are valueless. There is no mainnet connection, Lightning service, cash redemption or external wallet support.
+A browser voxel game with two separate test environments. All balances are valueless. There is no mainnet connection, Lightning service, cash redemption or real-fund wallet support.
 
 | | Public simulator | Private regtest |
 |---|---|---|
@@ -11,12 +11,39 @@ A browser voxel game with two separate test environments. All balances are value
 | Wallet | 100,000 simulated sats per guest | Separate linked regtest wallet funded with 100,000 test sats |
 | Play | Two independent public worlds | One private world on this computer |
 
+## Start playing
+
+Choose a unique name using 3–16 letters, numbers or underscores, starting with a letter. Names are case-insensitive. Returning players can name their old character without losing its inventory. Your browser holds a session credential. Only the server can credit rewards or enforce uniqueness. There is no password recovery. Keep your site data private.
+
+Find an orange ₿ block near camp or underground and break it with the sunpick. Each natural block credits 50 **test sats** once, from a separate pool of 50,000 per world. This is a game reward, never Bitcoin proof of work. The mined balance is separate from shop credits, trades, and the practice wallet. It cannot be topped up by a deposit.
+
+Press **V → Withdraw mined test sats**, or use the Escape menu. The public simulator provides an example regtest address and a simulated token holder. It never broadcasts Bitcoin or collects SOL. Review and confirm the simulation. In the private lab, mine at least 500 test sats, enter a regtest bcrt1q address and confirm. Bitcoin Core sends a transaction from an isolated mining wallet and mines one block. Check the receipt in History. The original Transfer tab moves only game credits and linked test funds.
+
+## Token verification settings
+
+Default public mode is **practice**. No RPC or mint is needed. Practice always uses a fictional eligible holder. Nothing from this build may be redeemed for real assets.
+
+For a separate devnet test deployment, edit the vars section in wrangler.jsonc. For the local server use the corresponding environment variables.
+
+| Setting | Value |
+| --- | --- |
+| REWARD_MODE | devnet |
+| BITQUEST_MINT | Public Solana devnet SPL token mint for BitQuest |
+| DEVNET_RECEIVER | Public Solana devnet recipient account |
+| SOLANA_RPC_URL | HTTPS devnet RPC endpoint. Set privately as a Worker secret or local environment variable. |
+
+No Bitcoin mint exists. A mainnet mint cannot be validated on devnet. Missing or partial settings disable connected withdrawals. The verifier checks the devnet genesis hash, then totals the sender’s finalized token accounts against 1,000,000 whole tokens using the mint decimals. A request specifies a unique memo, receiver and 10,000–19,999 lamports of valueless devnet SOL. This is not a USD quote. Supply the finalized transaction signature within ten minutes on the same connection. The service checks the sender signed, the receiver gained exactly the amount, the memo matches and the token balance still qualifies. A wallet must support a plain text memo. No separate signed message is requested. This is a direct devnet transfer, not escrow. Connected mode still uses simulated BTC publicly or private regtest locally.
+
+## Mainnet boundary
+
+There is no live payout switch. Never paste a private key, seed or RPC password into this repository, the browser game or a chat. A funded address alone cannot sign. A future deployment needs separate recoverable accounts, a new immutable settlement ledger with no test credits carried over, an independently secured spending-limited payout service, fraud controls, reconciliation, fee and reserve policies, and a review of applicable requirements. Keep Bitcoin Core RPC on a private host. Avoid collecting real verification payments.
+
 ## Try the economy
 
 1. Open a desktop browser with WebGL 2. Press **V** to open the wallet. Choose **Transfer** and deposit 5,000 test sats. Your game balance starts at zero.
 2. Have a friend join the same public world or open another tab. Press **M** for world links. Use the player number to send them 1,200 sats under **Transfer**. Reopen Transfer if they joined while it was open.
 3. Choose **Market** to list two boards for 100 sats total. The game holds the boards until purchase or cancellation. A second player can buy them. The seller receives 98 sats and the pool gets 2. Items and payments settle together on the server. Listings survive disconnects.
-4. Withdraw at least 500 sats to your linked test wallet. Open **History** for the latest 40 entries. Private regtest receipts show transaction IDs, block heights and fees. Only use the in-game controls. Direct payments to the displayed address are unsupported.
+4. Use Return credits to move at least 500 test sats to your linked test wallet. Open **History** for the latest 40 entries. Private regtest receipts show transaction IDs, block heights and fees. Only use the in-game controls. Direct payments to the displayed address are unsupported.
 5. Click the game to explore. Press H for the field guide. The desktop controls follow the [Java Edition defaults](https://www.minecraft.net/en-us/article/minecraft-controls) for common actions.
 
 | Action | Controls |
@@ -64,7 +91,7 @@ export BITQUEST_CORE_BIN="/path/to/bitcoin-32.1/bin"
 node server.cjs
 ```
 
-Visit http://127.0.0.1:18762/ and press V. On macOS the included command file opens the browser. Stop with Ctrl+C. The server runs its own isolated regtest node with networking disabled, local cookie authentication and a dedicated data directory. Wallets are created on first use. The game pauses briefly during private node operations. Deposits require 1,000 sats of headroom for fees, with only the actual fee deducted. A separate 100,000 sat allowance covers withdrawal fees. Transfers use a server-selected destination. The QR encodes the private deposit address for inspection.
+Visit http://127.0.0.1:18762/ and press V. On macOS the included command file opens the browser. Stop with Ctrl+C. The server runs its own isolated regtest node with networking disabled, local cookie authentication and a dedicated data directory. Wallets are created on first use. The game pauses briefly during private node operations. Deposits require 1,000 sats of headroom for fees, with only the actual fee deducted. A separate 100,000 sat allowance covers withdrawal fees. Game-credit transfers use a server-selected destination. The QR encodes the private deposit address for inspection.
 
 Keep the entire data directory together and private. A pending order is recorded before broadcasting. After an interruption the server checks the original transaction by ID or unique wallet comment. If the outcome is ambiguous it stops settlement instead of resending. Preserve the data for inspection.
 
@@ -95,4 +122,4 @@ Use a fresh local world for terrain tests. The social test sends a chat message 
 
 Public guests rely on browser storage. There is no account recovery. Anyone can join or create more guests. Each world supports eight simultaneous players and up to 120 saved public profiles, or 64 locally. Unclaimed terrain can be edited by others. There is no fraud protection for real money. History is bounded and is unsuitable for financial accounting. Free hosting has [usage limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-The public deployment uses worker.js, rules.js, messages.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.
+The public deployment uses worker.js, rules.js, identity.js, rewards.js, messages.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.

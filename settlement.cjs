@@ -1,8 +1,15 @@
+const {complete}=require('./rewards.js')
 const {reserve,validate,settle,execute}=require('./economy.js')
 const assert=require('node:assert/strict')
 async function reconcile(s,lab,save,recover=true){
  if(!s.pending)return
  const order=s.pending,p=s.players[order.id]
+ if(order.action==='mining'){
+  const receipt=await lab.payout(order,save,recover)
+  complete(s,p,order,receipt)
+  delete s.pending;save()
+  return 'Bitcoin Core confirmed the regtest withdrawal.'
+ }
  assert.equal(order.seq,(p.seq||0)+1)
  const receipt=await lab.transfer(order,save,recover)
  const delta=order.action==='deposit'?order.amount:-order.amount-receipt.fee

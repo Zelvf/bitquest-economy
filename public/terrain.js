@@ -2,7 +2,7 @@
 function createMap(variant=0){
 const {sin,cos,floor,ceil,min,max,abs,sqrt,hypot,PI,atan2}=Math, clamp=(x,a,b)=>min(b,max(a,x)),R=46,H=28,S=R*2,idx=(x,y,z)=>(y*S+z+R)*S+x+R,world=new Uint8Array(S*S*H),solid=(x,y,z)=>y<0?4:x< -R||z< -R||x>=R||z>=R||y>=H?0:world[idx(x,y,z)],put=(x,y,z,t)=>world[idx(x,y,z)]=t;
 let seed=28767+variant*3323;function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
-const palette=['','80b947','905738','88848a','494b60','985d37','438652','625669','ddbb7b','36b9cb','bb7542','205c49','cd662a','ffad2d','7e5946','446c88','6c4027','8ca9ad','bc7844','555a80'];
+const palette=['','80b947','905738','88848a','494b60','985d37','438652','625669','ddbb7b','36b9cb','bb7542','205c49','cd662a','ffad2d','7e5946','446c88','6c4027','8ca9ad','bc7844','555a80','fb9315'];
 function columnTop(x,z){for(let y=H-1;y>=0;y--)if(solid(x,y,z))return y+1;return 0}
 function ground(x,z){for(let y=H-1;y>=0;y--){let t=solid(x,y,z);if(t&&t!==6&&t!==11&&t!==5&&t!==12&&t!==13)return y+1}return 0}
 const pond=(x,z)=>hypot((x-14)/9,(z-1)/10),path=z=>-2+2*sin(z*.29);
@@ -82,5 +82,15 @@ for(let x=-R+1;x<R-1;x++)for(let z=-R+1;z<R-1;z++){
  }
 }
 for(const [x,y,z,id] of [[4,5,9,14],[4,5,10,14],[3,6,9,15],[-3,5,8,14],[5,5,-7,14],[7,5,-8,15],[4,3,-17,15],[3,1,-21,15],[9,1,-19,14],[-14,1,-25,15]])put(x,y,z,id)
+// Natural ore only. Edits in an existing save always take priority.
+for(let x=-39;x<=39;x++)for(let z=-39;z<=39;z++){
+ if(protectedAt(x+.5,z+.5))continue
+ const h=columnTop(x,z)
+ if((x*x*13+z*z*29+x*z*7+variant*3)%43===0&&solid(x,h-1,z)===1)put(x,h-1,z,20)
+ for(let y=1;y<5;y++)if(solid(x,y,z)===3&&Math.abs(x*73+z*53+y*31+variant)%59===0)put(x,y,z,20)
+}
+for(const [x,z] of [[-2,11],[3,12],[-4,12],[5,11],[7,10],[9,11],[-7,10],[4,7],[6,6],[8,7],[-3,7],[1,9]]){
+ if(!solid(x,5,z)&&solid(x,4,z))put(x,5,z,20)
+}
 return {world,solid,put,idx,ground,columnTop,protectedAt,collide,aim,pond,palette,rand,R,S,H,caves}
 }

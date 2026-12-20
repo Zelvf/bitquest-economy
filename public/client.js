@@ -7,12 +7,17 @@ let p,inv,peers=[],foes=[],claims={},crops={},coins=0,pool=0,stats,slot=0,target
 const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play')
 const key='bitquest-'+room
 const send=data=>{if(socket.readyState===1)socket.send(JSON.stringify(data))}
-socket.onopen=()=>{
+function joinGame(username){
  let resume='',local=[]
  try{resume=sessionStorage.getItem(key)||'';local=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
- send({kind:'join',world:room,resume,local})
+ let link=''
+ try{link=sessionStorage.getItem('bitquest-'+(room==='Vale'?'Ridge':'Vale'))||''}catch{}
+ send({kind:'join',world:room,resume,local,username,link})
 }
+socket.onopen=()=>joinGame()
+$('joinGame').onsubmit=e=>{e.preventDefault();if(socket.readyState===1)joinGame($('username').value.trim());else location.reload()}
 socket.onclose=e=>{
+ $('start').hidden=true
  connected=active=false
  $('veil').style.display='none'
  if(document.pointerLockElement)document.exitPointerLock()
@@ -22,11 +27,24 @@ socket.onclose=e=>{
 }
 socket.onmessage=e=>{
  const s=JSON.parse(e.data)
+ if(s.kind==='name'){
+  $('start').hidden=false;$('nameError').textContent=s.error;$('username').focus();return
+ }
+ if(['proof','rewardError','rewardDone'].includes(s.kind)){
+  rewardWaiting=false
+  if(s.kind==='proof')proof=s
+  if(s.kind==='rewardDone'){proof=null;walletTab='History'}
+  if(menu==='wallet'){
+   if(s.kind==='rewardError')$('status').textContent=s.text
+   else show('wallet',s.text||'')
+  }else notify(s.text||'Open your wallet to continue')
+  return
+ }
  if(s.kind==='chat')return receiveChat(s)
  if(s.kind==='chatError')return receiveChat({text:'Wait one second between messages. Limit 160 characters.'})
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
- connected=true;privateNode=!!s.lab
+ $('start').hidden=true;connected=true;privateNode=!!s.lab;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
  $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':'SIMULATION · NO CASH VALUE'
  try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
  return
@@ -100,6 +118,7 @@ function updateFrame(dt){
  for(let i=particles.length-1;i>=0;i--){let s=particles[i];s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt;s.vy-=10*dt;if((s.life-=dt)<0)particles.splice(i,1)}
 }
 function quest(){
+ if(!p.blocksMined)return ['Mine orange ₿ ore','+50']
  if(!stats.sold&&inv[7]<2&&!stats.slain)return ['Mine amber ore',inv[7]+' / 2']
  if(inv[7]&&!stats.sold)return ['Trade amber','RMB']
  if(!p.gear.hoe)return ['Craft a hoe','E']
@@ -111,6 +130,7 @@ function quest(){
 }
 function hint(){
  if(msgEnd>clock)return msg
+ if(target?.type===20)return 'Bitcoin ore · Sunpick · +50 test sats'
  if(target?.type===18)return 'Right-click   Open workbench'
  if(near())return 'Right-click   Trade with Saffron'
  if(target?.mob)return target.mob.kind+'   ·   '+target.mob.hp+' HP    ·    Strike'
@@ -140,6 +160,7 @@ function show(kind,feedback=''){
  function button(title,cost,action,ok=true){let b=add('button',title),v=document.createElement('b');v.textContent=cost;b.append(v);b.disabled=!ok;b.onclick=()=>{if(typeof action==='function')action();else cmd(action)}}
  if(kind==='pause'){
  text('Multiplayer continues while this menu is open.')
+ button('Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
  button('Inventory & crafting','E',()=>show('bag'))
  button('Controls','H',()=>show('help'))
  button('Shared worlds','M',()=>show('world'))
@@ -163,8 +184,8 @@ function show(kind,feedback=''){
  walletPanel({add,text,tags})
  if(privateNode&&!walletInfo&&!pendingOrder&&!feedback)order('info')
  }else if(kind==='world'){
- text('You are P'+p.id+' in '+room+'. '+(privateNode?'Private regtest. Open a second tab on this Mac to trade.':'Share this world with friends. Keep browser data to retain your guest.'))
- tags(peers.map(b=>'P'+b.id+' · '+floor(b.x)+', '+floor(b.z)))
+ text('You are '+p.username+' · P'+p.id+' in '+room+'. '+(privateNode?'Private regtest. Open a second tab on this Mac to trade.':'Share this world with friends. Keep browser data to retain your guest.'))
+ tags(peers.map(b=>b.username+' · P'+b.id+' · '+floor(b.x)+', '+floor(b.z)))
  if(privateNode)button('Open second player','↗',()=>window.open(location.origin,'_blank','noopener'))
  else {
  const link=location.origin+'/?world='+room

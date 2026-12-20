@@ -82,6 +82,7 @@ async function startLab(root){
  }
  // 1,000 reward sats plus a separate 100,000 sat fee allowance.
  await fund('vault',101000)
+ await fund('mining',150000)
  const cache=new Map()
  async function identity(id){
   assert.ok(Number.isSafeInteger(id)&&id>0&&id<=64)
@@ -124,7 +125,29 @@ async function startLab(root){
   assert.ok(credit.details.some(d=>d.category==='receive'&&d.address===to&&sats(d.amount)===amount))
   return {fee:-sats(tx.fee),txid:order.txid,block:tx.blockheight}
  }
- return {cli,details,transfer,close,verify,balance}
+ async function payout(order,save,recover=false){
+  await verify()
+  const to=require('./rewards.js').address(order.dest)
+  assert.ok(Number.isSafeInteger(order.amount)&&order.amount>=500&&order.amount<=50000)
+  assert.equal((await cli(null,'validateaddress',to)).isvalid,true)
+  if(!order.txid){
+   if(recover){
+    const matches=(await cli('mining','listtransactions','*','100')).filter(x=>x.comment===order.ref&&x.category==='send')
+    assert.equal(matches.length,1)
+    order.txid=matches[0].txid
+   }else{
+    order.txid=await cli('mining','sendtoaddress','address='+to,'amount='+(order.amount/1e8).toFixed(8),'fee_rate=2','comment='+order.ref)
+   }
+   assert.match(order.txid,/^[a-f0-9]{64}$/);save()
+  }
+  const lookup=()=>cli('mining','gettransaction',order.txid)
+  if((await lookup()).confirmations===0)await mine()
+  const tx=await lookup()
+  assert.ok(tx.confirmations>=1&&tx.comment===order.ref)
+  assert.ok(tx.details.some(d=>d.category==='send'&&d.address===to&&sats(d.amount)===-order.amount))
+  return {fee:-sats(tx.fee),txid:order.txid,block:tx.blockheight}
+ }
+ return {cli,details,transfer,payout,close,verify,balance}
  }catch(e){await close();throw e}
 }
 module.exports={startLab}

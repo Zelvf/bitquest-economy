@@ -43,25 +43,31 @@ function walletPanel({add,text,tags}){
    el(box,'b',(row.delta>0?'+':'')+row.delta)
    el(box,'span',row.memo)
    el(box,'div',new Date(row.at).toLocaleString()+(row.simulation?' · simulated':''))
+   if(row.destination)el(box,'code',row.destination)
    if(row.txid){
     el(box,'div','Confirmed · block '+row.block+' · '+row.fee+' sats fee')
     el(box,'code',row.txid)
    }
   }
  }
- if(walletTab==='Overview'){
+ if(walletTab==='Withdraw'){
+  payoutPanel({add,text,button,con,go})
+ }else if(walletTab==='Overview'){
+  add('h3','₿  '+p.mined+' mined test sats · '+p.blocksMined+' blocks')
+  text('Break orange ₿ blocks with your sunpick for 50 test sats each. Game credits cannot be withdrawn as Bitcoin.')
+  button(con,'Withdraw mined test sats',()=>go('Withdraw'),'tab')
   const collected=p.questDay===Math.floor(Date.now()/86400000)
   const earned=stats.slain+stats.sold+stats.harvest>(p.lastGoal||0)
   text('Earn 6–14 sats per monster. Sell amber or grain at the striped stall. A defeat, sale or harvest unlocks the daily bonus.')
   button(con,collected?'Daily bonus collected':earned?'Collect daily bonus  +20':'Daily bonus  ·  20 sats locked',()=>order('quest'), 'submit',collected||!earned||pool<20)
-  button(con,'Deposit, withdraw or pay a player  →',()=>go('Transfer'),'tab')
+  button(con,'Move game credits or pay a player  →',()=>go('Transfer'),'tab')
   add('h3','Recent activity');history(3)
  }else if(walletTab==='Transfer'){
   text(privateNode?'Bitcoin Core regtest only. Leave 1,000 sats in your linked wallet for deposit fees. The vault covers withdrawal fees.':'Simulation only. Move test sats between your simulator balance and the game. No network fees or Bitcoin transactions.')
   if(privateNode&&!walletInfo&&!pendingOrder)button(con,'Reconnect test wallet',()=>order('info'))
   const amount=value('Test sats · minimum 500',5000,500)
   const actions=add('div','');actions.className='nav'
-  for(const act of ['deposit','withdraw'])button(actions,act==='deposit'?'Deposit':'Withdraw',()=>order(act,{amount:amount()}),'submit',privateNode&&!walletInfo)
+  for(const act of ['deposit','withdraw'])button(actions,act==='deposit'?'Deposit':'Return credits',()=>order(act,{amount:amount()}),'submit',privateNode&&!walletInfo)
   if(privateNode&&walletInfo){
    const box=add('details','')
    el(box,'summary','Private test addresses & QR')
@@ -99,4 +105,50 @@ function showOffers(){
   b.textContent=(own?'Cancel':'Buy')+' · '+o.qty+' × '+products[o.item]+' · P'+o.owner+' · '+o.amount+' sats'
   b.onclick=()=>order(own?'cancel':'buy',{offer:o.id});box.append(b)
  }
+}
+
+let rewardMode='disabled',practiceDestination='',proof=null,rewardWaiting=false
+function requestPayout(data){
+ if(rewardWaiting)return
+ rewardWaiting=true
+ $('status').textContent='Checking withdrawal…'
+ send(data)
+}
+function payoutPanel({add,text,button,con,go}){
+ const practice=rewardMode==='practice'
+ const dest=privateNode?walletInfo?.external:practiceDestination
+ const min=privateNode?500:1
+ text('Available · '+p.mined+' mined test sats. '+(privateNode?'Private Bitcoin Core regtest only.':'Simulation only. No BTC or SOL will move.'))
+ if(rewardMode==='disabled'){text('Token verification is unavailable.');return}
+ text('Requires at least 1,000,000 BitQuest tokens. '+(practice?'Practice uses a simulated holder. Do not send any funds.':'Devnet tokens only.'))
+ if(proof){
+  text('Withdraw '+proof.amount+' test sats to')
+  add('code',proof.dest)
+  const sol=(proof.lamports/1e9).toFixed(9)
+  if(practice){
+   text('Practice transfer · '+sol+' simulated SOL. No payment required.')
+   button(con,'Simulate verification and withdraw',()=>requestPayout({kind:'checkReward',nonce:proof.nonce,practice:true}))
+  }else{
+   text('Solana devnet only · send exactly '+sol+' devnet SOL from '+proof.owner+' to')
+   add('code',proof.receiver)
+   text('Required memo · expires '+new Date(proof.expires).toLocaleTimeString())
+   add('code',proof.ref)
+   text('Wait for finalization. Retry with the same transaction if needed. Never send twice.')
+   const sig=add('input','');sig.placeholder='Devnet transaction signature';sig.style.width='100%'
+   button(con,'Verify devnet transfer',()=>requestPayout({kind:'checkReward',nonce:proof.nonce,signature:sig.value.trim()}))
+  }
+  button(con,'Cancel request',()=>{proof=null;go('Overview')},'tab')
+  return
+ }
+ const field=(title,initial='')=>{
+  const label=add('label',title),input=document.createElement('input')
+  label.style.display='block';input.style.cssText='width:100%;margin-top:5px';input.value=initial;input.autocomplete='off';label.append(input)
+  return input
+ }
+ const owner=field('Solana wallet',practice?'Practice holder · 1,000,000 tokens':'')
+ owner.disabled=practice
+ const btc=field('Bitcoin regtest address · bcrt1q',dest||'')
+ const amount=field('Mined test sats · minimum '+min,p.mined)
+ amount.type='number';amount.min=min;amount.max=p.mined
+ button(con,'Review withdrawal',()=>requestPayout({kind:'requestReward',owner:owner.value.trim(),dest:btc.value.trim(),amount:amount.valueAsNumber}),'submit',p.mined<min)
 }

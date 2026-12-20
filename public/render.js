@@ -58,6 +58,15 @@ void main(){
    base*=.66+.48*leaf;
    if(n>.8)base+=vec3(.09,.075,.01);
  }
+ if(m==20.){
+  float u=cell.x,v=cell.y;
+  base=vec3(.95,.43,.045)*(.85+.2*n);
+  if(min(min(u,v),min(15.-u,15.-v))<1.)base*=.58;
+  if(max(abs(u-7.5),abs(v-7.5))==6.5)base=vec3(1.,.78,.27);
+  bool bars=(u==6.||u==8.)&&(v==2.||v==3.||v==12.||v==13.);
+  bool body=((u==5.||u==6.)&&v>=4.&&v<=11.)||((v==4.||v==8.||v==11.)&&u>=4.&&u<=9.)||((u==10.||u==11.)&&v>4.&&v<11.&&v!=8.);
+  if(body||bars)base=vec3(1.,.98,.87);
+ }
  if(m==18.){
   if(N.y>.5){if(mod(cell.x,5.)==0.||mod(cell.y,5.)==0.)base=vec3(1.,.81,.44);}
   else if(cell.x<2.||cell.x>13.||cell.y<2.||cell.y>12.)base*=.44;
@@ -269,11 +278,12 @@ function ui(){
  rect(m-102,68,204,25,plank,2);label(room.toUpperCase()+'   /   '+peers.length+' ONLINE   /   P'+p.id,m,81,12,cream,'center')}
  rect(22,174,211,30,plank,2);label('ARMOR  '+((p.gear.helm?20:0)+(p.gear.vest?35:0))+'%   SEEDS  '+inv.seeds,36,189,13,'#8de5bf')
  rect(w-172,22,149,65,plank,9,'#ffffff52');label(privateNode?'V  Regtest':'V  Simulator',w-96,71,12,muted,'center');coin(w-148,46);label(coins,w-125,46,coins>999?13:18,gold);label('sats',w-37,47,13,cream,'right');
+ rect(w-207,93,184,30,plank);label('₿ '+p.mined+' mined test sats',w-115,108,13,gold,'center')
  let [q,count]=quest();rect(22,101,211,62,'#132339d6',8);rect(22,111,3,42,gold,2);label(privateNode?'REGTEST QUEST':'SIM QUEST',37,119,11,gold,'left',850);label(q,37,144,14);label(count,218,144,13,gold,'right');
  if(keys.Tab){
   rect(m-115,100,230,30+22*peers.length,plank)
   label('PLAYERS',m,115,13,gold,'center')
-  peers.forEach((a,i)=>label('P'+a.id+(a.id===p.id?'  (you)':''),m,138+i*22,13,cream,'center'))
+  peers.forEach((a,i)=>label(a.username+(a.id===p.id?'  (you)':''),m,138+i*22,13,cream,'center'))
  }
  if(debugView){rect(22,210,235,30,plank);label('XYZ '+[p.x,p.y,p.z].map(n=>n.toFixed(1)).join('  '),32,225,13)}
  if(p.sneak)label('Sneaking',m,h-117,13,gold,'center')

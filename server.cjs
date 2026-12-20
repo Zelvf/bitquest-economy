@@ -1,3 +1,6 @@
+const {mode,challenge,authorize}=require('./rewards.js')
+const settings={REWARD_MODE:'practice',...process.env}
+const {chooseName}=require('./identity.js')
 const {chat,inventory}=require('./messages.js')
 'use strict'
 const {WebSocketServer}=require('ws')
@@ -44,7 +47,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  function send(ws,data){if(ws.readyState===1)ws.send(JSON.stringify(data))}
  function snapshot(w){
  const {time,pool,claims,crops,foes,edits,revision}=w.state
- const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
+ const peers=Array.from(w.active.values(),({p})=>({id:p.id,username:p.username,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
  for(const [id,ws] of w.clients){
  if(ws.bufferedAmount>262144)continue
  const me=w.active.get(id).p
@@ -67,9 +70,23 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
   else reply(e.code?'Test wallet unavailable':e.message.slice(0,110))
  }finally{w.busy=false}
  }
+ async function reward(w,slot,ws,m){
+  w.busy=true
+  try{
+   if(w.state.pending)throw Error('Pending order. Restart to reconcile.')
+   if(m.kind==='requestReward')return send(ws,await challenge(slot,m,settings,true))
+   const order=await authorize(slot,m,settings)
+   if(w.clients.get(slot.p.id)!==ws)return
+   w.state.pending={...order,action:'mining'}
+   save(w)
+   const text=await reconcile(w.state,lab,()=>save(w),false)
+   snapshot(w);send(ws,{kind:'rewardDone',text})
+  }catch(e){send(ws,{kind:'rewardError',text:w.state.pending?'Pending payment. Restart to reconcile.':e.message})}
+  finally{w.busy=false}
+ }
  sockets.on('connection',ws=>{
  let w,slot,remaining=90,windowStart=Date.now()
- const hello=setTimeout(()=>ws.close(1008),5000)
+ const hello=setTimeout(()=>ws.close(1008),180000)
  ws.on('error',()=>ws.terminate())
  ws.on('close',()=>{
  clearTimeout(hello)
@@ -89,22 +106,29 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  const candidates=[m.resume,...(Array.isArray(m.local)?m.local.slice(0,8):[])]
  let token=candidates.find(t=>typeof t==='string'&&w.state.visitors[hash(t)]&&!w.active.has(w.state.visitors[hash(t)]))||''
  let id=w.state.visitors[hash(token)]
+ const chosen=chooseName(id&&!w.active.has(id)?w.state.players[id]:null,m.username,Object.values(w.state.players))
+ if(!chosen.username)return send(ws,{kind:'name',error:chosen.error})
  if(!id||w.active.has(id)){
  if(w.state.next>64)return ws.close(1008,'Private profile limit')
  token=crypto.randomBytes(24).toString('hex');id=w.state.next++;w.state.visitors[hash(token)]=id
  }
  clearTimeout(hello);const fresh=!w.state.players[id],p=w.join(id)
+ p.username=chosen.username
  if(fresh&&w.clients.size){
   const offset=[-1,1,-2,2,-3,3,-4].find(x=>!w.map.collide(x+.5,5,14.5)&&w.map.solid(x,4,14)&&![...w.active.values()].some(({p:b})=>Math.hypot(x+.5-b.x,14.5-b.z)<.85))
   if(offset!==undefined)p.x+=offset
  }
  slot=w.active.get(id);slot.last=Date.now()
  w.clients.set(id,ws);w.changed=true
- send(ws,{kind:'welcome',id,token,world:w.name,lab:true})
+ send(ws,{kind:'welcome',rewardMode:mode(settings),username:p.username,id,token,world:w.name,lab:true})
  snapshot(w);return
  }
  const p=slot.p
  w.changed=true
+ if(['requestReward','checkReward'].includes(m.kind)){
+ if(w.busy)return send(ws,{kind:'rewardError',text:'Wallet busy. Please retry.'})
+ w.job=reward(w,slot,ws,m);return
+ }
  if(m.kind==='chat'){
  const line=chat(slot,m)
  if(!line)return send(ws,{kind:'chatError'})
@@ -131,6 +155,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  function absurd(n){return Math.abs(n)>1000000}
  function act(w,slot,ws,action){
  const text=w.apply(slot.p,action)
+ if(text?.startsWith('Bitcoin ore ·'))save(w)
  if(text){snapshot(w);send(ws,{kind:'notice',text})}
  }
  let ticks=0

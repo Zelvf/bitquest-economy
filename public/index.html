@@ -29,6 +29,13 @@ article.bag .book{max-height:min(56vh,484px);overflow:auto;padding-right:6px}
 article.bag #close{position:sticky;bottom:0;margin-top:6px}article.bag #status{bottom:48px}
 article.bag .mainPack{flex:0 0 calc(9 * var(--sz) + 32px)}article.bag .book p{margin:6px 0}
 @media(max-height:780px){article.bag{--sz:min(5.3vw,46px);padding-top:12px;padding-bottom:12px}.bag h1{font-size:23px}.sheet p{margin:6px 0}}
+#start:not([hidden]){position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#19324744,#102136bb),repeating-linear-gradient(90deg,#35556a 0 62px,#385a70 62px 124px);z-index:15}
+#joinGame{width:min(400px,90vw);background:#172937;padding:32px;border:3px solid #688677;box-shadow:0 9px #0c1a26}
+#joinGame h1{font:900 40px monospace;letter-spacing:1px;color:#ffce68;margin:10px 0 24px}
+#joinGame input{display:block;width:100%;padding:13px;margin:10px 0;color:white}
+#joinGame button{background:#ffc95f;color:#162434;text-align:center;padding:13px}
+#nameError{color:#ffab88}
 </style>
 <canvas id="view"></canvas><canvas id="hud"></canvas><div id="fail"></div><div id="veil"><article><small>BITQUEST &nbsp; / &nbsp; <span id="mode">TEST ECONOMY</span></small><h1 id="title"></h1><section id="content"></section><div id="status"></div><button id="close">Return to valley</button></article></div>
+<div id="start" hidden><form id="joinGame"><small>MULTIPLAYER · TEST SATS ONLY</small><h1>BITQUEST</h1><label for="username">Choose a username</label><input id="username" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="nameError" role="alert"></p><button>Play →</button></form></div>
 <script src="terrain.js"></script><script src="render.js"></script><script src="wallet.js"></script><script src="pack.js"></script><script src="panels.js"></script><script src="client.js"></script></html>

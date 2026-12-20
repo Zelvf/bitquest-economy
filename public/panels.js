@@ -14,7 +14,7 @@ function chatView(){
  root.replaceChildren()
  for(const line of chatLines.filter(l=>!mutedGuests.has(l.sender)&&(full||Date.now()-l.at<8500)).slice(full?-60:-4)){
   const row=make(root,'div','line')
-  make(row,'strong','',line.sender?'P'+line.sender+'  ':'')
+  make(row,'strong','',line.sender?(line.username||'P'+line.sender)+'  ':'')
   make(row,'span','',line.text)
  }
  if(full)root.scrollTop=root.scrollHeight

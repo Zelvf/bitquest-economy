@@ -1,3 +1,5 @@
+import {mode,challenge,authorize,complete,demoAddress} from './rewards.js'
+import {chooseName} from './identity.js'
 import {chat,inventory} from './messages.js'
 import {execute} from './economy.js'
 import {DurableObject} from 'cloudflare:workers'
@@ -20,6 +22,7 @@ const guestKey=()=>crypto.randomUUID()+crypto.randomUUID()
 export class BitQuest extends DurableObject {
  constructor(ctx,env){
   super(ctx,env)
+  this.settings=env
   this.sql=ctx.storage.sql
   this.sql.exec('CREATE TABLE IF NOT EXISTS worlds (name TEXT PRIMARY KEY, body TEXT NOT NULL)')
   this.worlds=new Map()
@@ -71,20 +74,44 @@ export class BitQuest extends DurableObject {
   if(w.clients.size>=8)return this.drop(c,'World full. Choose another world')
   const candidates=[m.resume,...(Array.isArray(m.local)?m.local.slice(0,8):[])]
   let token=candidates.find(t=>typeof t==='string'&&t.length===72&&Object.hasOwn(s.visitors,t)&&!w.active.has(s.visitors[t]))
+  const other=this.room(m.world==='Vale'?'Ridge':'Vale').state
+  const linked=typeof m.link==='string'&&Object.hasOwn(other.visitors,m.link)?other.players[other.visitors[m.link]]:null
+  const existing=token?s.players[s.visitors[token]]:null
+  const chosen=chooseName(existing||linked,m.username,[...Object.values(s.players),...Object.values(other.players)])
+  if(!chosen.username||(!existing&&Object.values(s.players).some(x=>x.username===chosen.username))){
+   c.last=Date.now()
+   return send(c.ws,{kind:'name',error:chosen.error??'That name is already in use here.'})
+  }
   const isNew=!token
   if(!token){
    if(s.next>120)return this.drop(c,'Guest limit reached')
    token=guestKey();s.visitors[token]=s.next++
   }
   const id=s.visitors[token],p=w.join(id)
+  p.username=chosen.username
   if(isNew&&w.clients.size){
    const offset=[-1,1,-2,2,-3,3,-4].find(x=>!w.map.collide(x+.5,5,14.5)&&w.map.solid(x,4,14)&&![...w.active.values()].some(({p:b})=>Math.hypot(x+.5-b.x,14.5-b.z)<.85))
    if(offset!==undefined)p.x+=offset
   }
   Object.assign(c,{w,p,slot:w.active.get(id),lastInput:Date.now()})
   w.clients.set(id,c);w.dirty=true
-  send(c.ws,{kind:'welcome',id,token,world:m.world})
+  this.save(w)
+  send(c.ws,{kind:'welcome',rewardMode:mode(this.settings),demoAddress,username:p.username,id,token,world:m.world})
   this.snapshot(w)
+ }
+ async reward(c,m){
+  const {w,p,slot,ws}=c
+  if(slot.checking||Date.now()<(slot.rewardNext||0))return send(ws,{kind:'rewardError',text:'Please wait before retrying.'})
+  slot.checking=true;slot.rewardNext=Date.now()+200
+  try{
+   if(m.kind==='requestReward')return send(ws,await challenge(slot,m,this.settings,false))
+   const order=await authorize(slot,m,this.settings)
+   if(w.clients.get(p.id)!==c)return
+   complete(w.state,p,order,{simulation:true})
+   w.dirty=true;this.save(w);this.snapshot(w,c)
+   send(ws,{kind:'rewardDone',text:'Simulated withdrawal complete. No BTC was sent.'})
+  }catch(error){send(ws,{kind:'rewardError',text:error.message})}
+  finally{slot.checking=false}
  }
  message(c,data){
   if(!this.sockets.has(c.ws))return
@@ -96,6 +123,7 @@ export class BitQuest extends DurableObject {
   if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
   if(!c.w)return this.join(c,m)
   const {p,w,slot}=c
+  if(['requestReward','checkReward'].includes(m.kind)){c.last=now;return void this.reward(c,m)}
   if(m.kind==='chat'){
    const line=chat(slot,m,now)
    if(!line)return send(c.ws,{kind:'chatError'})
@@ -128,13 +156,14 @@ export class BitQuest extends DurableObject {
  }
  act(c,action){
   const text=c.w.apply(c.p,action)
+  if(text?.startsWith('Bitcoin ore ·')){c.w.dirty=true;this.save(c.w)}
   if(text){this.snapshot(c.w,c);send(c.ws,{kind:'notice',text})}
  }
  tick(){
   this.frame++
   const now=Date.now()
   for(const c of this.sockets.values()){
-   if(now-c.last>(c.w?900000:10000)||c.ws.readyState!==1){this.drop(c,'Idle session ended');continue}
+   if(now-c.last>(c.w?900000:180000)||c.ws.readyState!==1){this.drop(c,'Idle session ended');continue}
    if(c.w&&now-c.lastInput>700)c.slot.input={}
   }
   for(const w of this.worlds.values()){
@@ -147,7 +176,7 @@ export class BitQuest extends DurableObject {
  }
  snapshot(w,only){
   const {time,pool,claims,crops,foes,edits,revision}=w.state
-  const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
+  const peers=Array.from(w.active.values(),({p})=>({id:p.id,username:p.username,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
   for(const c of only?[only]:w.clients.values()){
    if(c.ws.bufferedAmount>262144)continue
    send(c.ws,{kind:'state',drops:w.state.drops,me:c.p,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:c.rev===revision?undefined:edits})

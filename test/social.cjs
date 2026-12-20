@@ -8,6 +8,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   tab.setDefaultTimeout(12000)
   tab.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   await tab.goto(origin+'/?world='+world)
+ await require('./join.cjs')(tab)
   await tab.waitForFunction(()=>typeof ready!=='undefined'&&ready)
   return tab
  }
