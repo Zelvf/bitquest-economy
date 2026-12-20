@@ -43,6 +43,7 @@ function walletPanel({add,text,tags}){
    el(box,'b',(row.delta>0?'+':'')+row.delta)
    el(box,'span',row.memo)
    el(box,'div',new Date(row.at).toLocaleString()+(row.simulation?' · simulated':''))
+   if(row.testReference)el(box,'div','Test signature verified · never broadcast · '+row.testReference.slice(0,12))
    if(row.destination)el(box,'code',row.destination)
    if(row.txid){
     el(box,'div','Confirmed · block '+row.block+' · '+row.fee+' sats fee')
@@ -61,6 +62,12 @@ function walletPanel({add,text,tags}){
   text('Earn 6–14 sats per monster. Sell amber or grain at the striped stall. A defeat, sale or harvest unlocks the daily bonus.')
   button(con,collected?'Daily bonus collected':earned?'Collect daily bonus  +20':'Daily bonus  ·  20 sats locked',()=>order('quest'), 'submit',collected||!earned||pool<20)
   button(con,'Move game credits or pay a player  →',()=>go('Transfer'),'tab')
+  if(!privateNode){
+   button(con,'Check Bitcoin network & test signer',()=>{
+    $('status').textContent='Checking PublicNode and private test signer…'
+    send({kind:'bitcoin'})
+   },'tab')
+  }
   if(balanceCheck){
    add('h3','Check BitQuest holdings · Solana mainnet')
    const address=add('input','');address.placeholder='Public Solana address only';address.maxLength=44;address.style.width='100%'

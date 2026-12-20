@@ -1,3 +1,4 @@
+import {bitcoinStatus,testReceipt} from './bitcoin.js'
 import {mode,challenge,authorize,complete,demoAddress,mainnetRead} from './rewards.js'
 import {chooseName} from './identity.js'
 import {chat,inventory} from './messages.js'
@@ -121,7 +122,11 @@ export class BitQuest extends DurableObject {
    if(m.kind==='requestReward')return send(ws,await challenge(slot,m,this.settings,false))
    const order=await authorize(slot,m,this.settings)
    if(w.clients.get(p.id)!==c)return
-   complete(w.state,p,order,{simulation:true})
+   let receipt
+   try{receipt=await testReceipt(this.settings,order)}
+   catch{throw Error('Test signer unavailable. Your mined balance is unchanged. Start a new request.')}
+   if(w.clients.get(p.id)!==c)return
+   complete(w.state,p,order,receipt)
    w.dirty=true;this.save(w);this.snapshot(w,c)
    send(ws,{kind:'rewardDone',text:'Simulated withdrawal complete. No BTC was sent.'})
   }catch(error){send(ws,{kind:'rewardError',text:error.message})}
@@ -137,6 +142,13 @@ export class BitQuest extends DurableObject {
   if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
   if(!c.w)return this.join(c,m)
   const {p,w,slot}=c
+  if(m.kind==='bitcoin'){
+   if(!this.statusJob||now>=this.refreshAt){
+    this.refreshAt=now+60000
+    this.statusJob=bitcoinStatus(this.settings)
+   }
+   return void this.statusJob.then(result=>send(c.ws,result))
+  }
   if(m.kind==='holdings')return void this.checkHoldings(c,m)
   if(['requestReward','checkReward'].includes(m.kind)){c.last=now;return void this.reward(c,m)}
   if(m.kind==='chat'){

@@ -3,9 +3,10 @@
  "vars":{"REWARD_MODE":"practice","BITQUEST_MAINNET_MINT":"","BITQUEST_MINT":"","DEVNET_RECEIVER":""},
  "main":"worker.js",
  "compatibility_date":"2026-06-01",
+ "compatibility_flags":["fetch_redirect_error"],
  "workers_dev":true,
  "preview_urls":false,
  "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":["/play"]},
- "durable_objects":{"bindings":[{"name":"GAME","class_name":"BitQuest"}]},
+ "durable_objects":{"bindings":[{"name":"GAME","class_name":"BitQuest"},{"name":"TEST_SIGNER","class_name":"TestSigner","script_name":"bitquest-test-signer"}]},
  "migrations":[{"tag":"v1","new_sqlite_classes":["BitQuest"]}]
 }

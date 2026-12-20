@@ -75,7 +75,7 @@ Arrange four cedar boards in the 2×2 grid or choose Workbench in the recipe boo
 
 ## Hosting the public simulator
 
-The live game uses Cloudflare Workers static assets, a WebSocket endpoint and a SQLite-backed Durable Object. Cloudflare runs both public worlds independently of your computer. For your own copy, use Node 24 and npm ci, choose a unique Worker name in wrangler.jsonc, sign in with npx wrangler login, and run npx wrangler deploy from the project root. Keep the existing Worker name, binding, migration and object ID when updating a world you already host. Check account limits before publishing. A Git push alone does not deploy this project.
+The live game uses Cloudflare Workers static assets, a WebSocket endpoint and a SQLite-backed Durable Object. Cloudflare runs both public worlds independently of your computer. For your own copy, use Node 24 and npm ci, choose a unique Worker name in wrangler.jsonc, sign in with npx wrangler login, and deploy the private signer before the game as described below. Keep the existing Worker name, binding, migration and object ID when updating a world you already host. Check account limits before publishing. A Git push alone does not deploy this project.
 
 The public simulator never contacts a Bitcoin node. Running the private regtest lab without a personal computer requires an always-on machine for Node and Core. Keep the lab private and use a secure remote connection or SSH forwarding to the loopback web port. Never publish wallet data or expose the RPC listener.
 
@@ -105,7 +105,7 @@ node test/browser.cjs
 The tests use disposable private nodes and directories. Browser tests use locally installed Chrome. For the simulator run the following in separate terminals, starting the Worker first.
 
 ```sh
-npx wrangler dev --local --port 18763
+npx wrangler dev --local --port 18763 -c wrangler.jsonc -c signer/wrangler.jsonc
 ```
 
 ```sh
@@ -127,3 +127,18 @@ The public deployment uses worker.js, rules.js, identity.js, rewards.js, message
 ### Optional Helius balance lookup
 
 Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Set BITQUEST_MAINNET_MINT in wrangler.jsonc to the public BitQuest SPL mint on Solana mainnet. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. When both mainnet settings are present, the wallet offers an optional read-only check of the 1,000,000 token threshold. It does not prove ownership, request a payment or enable Bitcoin withdrawals.
+
+## PublicNode and the private test signer
+
+Press V and choose **Check Bitcoin network & test signer**. The game reads Bitcoin mainnet height from [PublicNode](https://bitcoin.publicnode.com/) with a fixed getblockchaininfo query. It sends no player addresses, wallet keys or transactions to the RPC. An independent test checks signing, and results are cached for one minute. PublicNode is an external dependency and its status does not determine balances or authorize payments.
+
+The game calls a separate Cloudflare Durable Object through the TEST_SIGNER binding. The signer has no public routes, Workers subdomain or preview URLs. It accepts a regtest destination and a bounded integer amount. It creates a fresh disposable key and a fictional input, signs and verifies a Bitcoin-format transaction and returns only a test reference. It has no funded key, no broadcast method and no ability to spend a player's money. A signature test does not check network fees or dust policy. No real funds can be claimed. The private local Bitcoin Core lab remains independent.
+
+To host your own copy, choose distinct names in both Wrangler configs and update the script_name reference in the game config. Deploy in this order from the project root.
+
+```sh
+npx wrangler deploy --config signer/wrangler.jsonc
+npx wrangler deploy --config wrangler.jsonc
+```
+
+Use both configs for local Worker development. Run node test/network.cjs http://127.0.0.1:18763 against the running game to test the browser network panel. The npm test suite also checks a separate spend against an isolated regtest node using testmempoolaccept without broadcasting the signed spend. The isolated node and disposable test directory are shut down and removed after the test. Keep all private keys out of this project.

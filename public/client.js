@@ -27,6 +27,10 @@ socket.onclose=e=>{
 }
 socket.onmessage=e=>{
  const s=JSON.parse(e.data)
+ if(s.kind==='bitcoin'){
+  if(menu==='wallet')$('status').textContent='PublicNode · '+(s.height?'mainnet block '+s.height:'unavailable')+' · Test signer '+(s.testSigned?'verified':'unavailable')+' · No broadcast'
+  return
+ }
  if(s.kind==='holdings'){if(menu==='wallet')$('status').textContent=s.text;return}
  if(s.kind==='name'){
   $('start').hidden=false;$('nameError').textContent=s.error;$('username').focus();return
