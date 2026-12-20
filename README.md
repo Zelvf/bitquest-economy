@@ -123,3 +123,7 @@ Use a fresh local world for terrain tests. The social test sends a chat message 
 Public guests rely on browser storage. There is no account recovery. Anyone can join or create more guests. Each world supports eight simultaneous players and up to 120 saved public profiles, or 64 locally. Unclaimed terrain can be edited by others. There is no fraud protection for real money. History is bounded and is unsuitable for financial accounting. Free hosting has [usage limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
 The public deployment uses worker.js, rules.js, identity.js, rewards.js, messages.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.
+
+### Optional Helius balance lookup
+
+Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Set BITQUEST_MAINNET_MINT in wrangler.jsonc to the public BitQuest SPL mint on Solana mainnet. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. When both mainnet settings are present, the wallet offers an optional read-only check of the 1,000,000 token threshold. It does not prove ownership, request a payment or enable Bitcoin withdrawals.

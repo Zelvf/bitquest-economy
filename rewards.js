@@ -109,3 +109,19 @@ export function complete(s,p,order,receipt){
  p.mined-=order.amount;p.lastPayout=order.ref
  record(s,p,-order.amount,'Mining withdrawal',{mining:true,destination:order.dest,verification:order.method,...receipt})
 }
+
+// Read-only preflight. Never authorize a payout or expose the provider URL.
+export async function mainnetRead(env,owner,request=fetch){
+ const endpoint=env.HELIUS_MAINNET_RPC_URL
+ requireThat(typeof endpoint==='string'&&endpoint.startsWith('https://mainnet.helius-rpc.com/'),'Helius mainnet endpoint missing')
+ const config={SOLANA_RPC_URL:endpoint,BITQUEST_MINT:env.BITQUEST_MAINNET_MINT}
+ if(owner!==undefined){pubkey(owner);pubkey(config.BITQUEST_MINT)}
+ requireThat(await rpc(config,request,'getGenesisHash')==='5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d','Wrong Solana network')
+ if(owner===undefined){
+  const slot=await rpc(config,request,'getSlot',[{commitment:'finalized'}])
+  requireThat(Number.isSafeInteger(slot)&&slot>0,'Invalid slot')
+  return {network:'mainnet-beta',slot}
+ }
+ await holdings(owner,config,request)
+ return {network:'mainnet-beta',meetsMinimum:true}
+}

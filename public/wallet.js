@@ -1,5 +1,5 @@
 'use strict'
-let privateNode=false,walletInfo=null,offers=[],pendingOrder=false,walletTab='Overview'
+let balanceCheck=false,privateNode=false,walletInfo=null,offers=[],pendingOrder=false,walletTab='Overview'
 const products={'1':'Turf','2':'Soil','3':'Stone','5':'Logs','7':'Amber','10':'Boards','14':'Copper ore','15':'Crystal','17':'Copper bar',grain:'Grain',meal:'Loaf',seeds:'Seeds'}
 function order(action,fields={}){
  if(pendingOrder)return
@@ -61,6 +61,11 @@ function walletPanel({add,text,tags}){
   text('Earn 6–14 sats per monster. Sell amber or grain at the striped stall. A defeat, sale or harvest unlocks the daily bonus.')
   button(con,collected?'Daily bonus collected':earned?'Collect daily bonus  +20':'Daily bonus  ·  20 sats locked',()=>order('quest'), 'submit',collected||!earned||pool<20)
   button(con,'Move game credits or pay a player  →',()=>go('Transfer'),'tab')
+  if(balanceCheck){
+   add('h3','Check BitQuest holdings · Solana mainnet')
+   const address=add('input','');address.placeholder='Public Solana address only';address.maxLength=44;address.style.width='100%'
+   button(con,'Check balance only',()=>{send({kind:'holdings',owner:address.value.trim()});$('status').textContent='Checking…'},'tab')
+  }
   add('h3','Recent activity');history(3)
  }else if(walletTab==='Transfer'){
   text(privateNode?'Bitcoin Core regtest only. Leave 1,000 sats in your linked wallet for deposit fees. The vault covers withdrawal fees.':'Simulation only. Move test sats between your simulator balance and the game. No network fees or Bitcoin transactions.')

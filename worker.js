@@ -1,4 +1,4 @@
-import {mode,challenge,authorize,complete,demoAddress} from './rewards.js'
+import {mode,challenge,authorize,complete,demoAddress,mainnetRead} from './rewards.js'
 import {chooseName} from './identity.js'
 import {chat,inventory} from './messages.js'
 import {execute} from './economy.js'
@@ -96,8 +96,22 @@ export class BitQuest extends DurableObject {
   Object.assign(c,{w,p,slot:w.active.get(id),lastInput:Date.now()})
   w.clients.set(id,c);w.dirty=true
   this.save(w)
-  send(c.ws,{kind:'welcome',rewardMode:mode(this.settings),demoAddress,username:p.username,id,token,world:m.world})
+  send(c.ws,{kind:'welcome',rewardMode:mode(this.settings),balanceCheck:!!(this.settings.BITQUEST_MAINNET_MINT&&this.settings.HELIUS_MAINNET_RPC_URL),demoAddress,username:p.username,id,token,world:m.world})
   this.snapshot(w)
+ }
+ async checkHoldings(c,m){
+  const {ws,p}=c
+  const reply=text=>send(ws,{kind:'holdings',text})
+  if(!this.settings.BITQUEST_MAINNET_MINT||!this.settings.HELIUS_MAINNET_RPC_URL||typeof m.owner!=='string')return reply('Mainnet balance check unavailable.')
+  const now=Date.now()
+  if(now<(p.readNext||0)||now<(this.readNext||0))return reply('Please wait before checking again.')
+  p.readNext=now+60000;this.readNext=now+5000
+  try{
+   await mainnetRead(this.settings,m.owner)
+   reply('At least 1,000,000 tokens found. Balance only. No payout authorized.')
+  }catch(e){
+   reply(e.message==='At least 1,000,000 BitQuest tokens required'?'Below the 1,000,000 token minimum.':'Cannot verify this wallet. Check the address and retry later.')
+  }
  }
  async reward(c,m){
   const {w,p,slot,ws}=c
@@ -123,6 +137,7 @@ export class BitQuest extends DurableObject {
   if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
   if(!c.w)return this.join(c,m)
   const {p,w,slot}=c
+  if(m.kind==='holdings')return void this.checkHoldings(c,m)
   if(['requestReward','checkReward'].includes(m.kind)){c.last=now;return void this.reward(c,m)}
   if(m.kind==='chat'){
    const line=chat(slot,m,now)

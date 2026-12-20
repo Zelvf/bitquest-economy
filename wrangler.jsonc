@@ -1,6 +1,6 @@
 {
  "name":"bitquest-economy",
- "vars":{"REWARD_MODE":"practice","BITQUEST_MINT":"","DEVNET_RECEIVER":""},
+ "vars":{"REWARD_MODE":"practice","BITQUEST_MAINNET_MINT":"","BITQUEST_MINT":"","DEVNET_RECEIVER":""},
  "main":"worker.js",
  "compatibility_date":"2026-06-01",
  "workers_dev":true,

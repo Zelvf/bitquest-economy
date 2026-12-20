@@ -27,6 +27,7 @@ socket.onclose=e=>{
 }
 socket.onmessage=e=>{
  const s=JSON.parse(e.data)
+ if(s.kind==='holdings'){if(menu==='wallet')$('status').textContent=s.text;return}
  if(s.kind==='name'){
   $('start').hidden=false;$('nameError').textContent=s.error;$('username').focus();return
  }
@@ -44,7 +45,7 @@ socket.onmessage=e=>{
  if(s.kind==='chatError')return receiveChat({text:'Wait one second between messages. Limit 160 characters.'})
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
- $('start').hidden=true;connected=true;privateNode=!!s.lab;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
+ $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
  $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':'SIMULATION · NO CASH VALUE'
  try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
  return

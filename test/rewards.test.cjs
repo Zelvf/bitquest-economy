@@ -55,3 +55,20 @@ t('finalized devnet transfer, split token holdings, sender, memo, amount, mint a
  a.equal((await authorize(slot,proof,env,req)).amount,500)
  await a.rejects(authorize(slot,proof,env,req))
 })
+t('Helius read-only preflight isolates mainnet from practice and devnet',async()=>{
+ const {mainnetRead}=require('../rewards.js')
+ const cfg={...practice,HELIUS_MAINNET_RPC_URL:'https://mainnet.helius-rpc.com/',BITQUEST_MAINNET_MINT:mint}
+ const methods=[]
+ const request=async(url,{body})=>{
+  const {method,params}=JSON.parse(body)
+  methods.push(method)
+  const result=method==='getGenesisHash'?'5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d':method==='getSlot'?100:{
+   context:{slot:101},value:[{pubkey:key(6),account:{owner:'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',data:{parsed:{info:{owner:params[0],mint:params[1].mint,state:'initialized',tokenAmount:{decimals:6,amount:'1000000000000'}}}}}}]}
+  return {ok:true,json:async()=>({result,id:1})}
+ }
+ a.equal(mode(cfg),'practice')
+ await a.rejects(mainnetRead({...cfg,BITQUEST_MAINNET_MINT:''},owner,request))
+ a.equal((await mainnetRead(cfg,undefined,request)).slot,100)
+ a.equal((await mainnetRead(cfg,owner,request)).meetsMinimum,true)
+ a.deepEqual(methods,['getGenesisHash','getSlot','getGenesisHash','getTokenAccountsByOwner'])
+})
