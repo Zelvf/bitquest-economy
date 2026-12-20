@@ -1,3 +1,4 @@
+import {chat,inventory} from './messages.js'
 import {execute} from './economy.js'
 import {DurableObject} from 'cloudflare:workers'
 import {makeWorld} from './rules.js'
@@ -95,7 +96,16 @@ export class BitQuest extends DurableObject {
   if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
   if(!c.w)return this.join(c,m)
   const {p,w,slot}=c
-  if(m.kind==='input'){
+  if(m.kind==='chat'){
+   const line=chat(slot,m,now)
+   if(!line)return send(c.ws,{kind:'chatError'})
+   c.last=now
+   for(const peer of w.clients.values())send(peer.ws,line)
+  }else if(m.kind==='inventory'){
+   c.last=now
+   const result=inventory(w,p,m)
+   w.dirty=true;this.snapshot(w,c);send(c.ws,result)
+  }else if(m.kind==='input'){
    if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||Math.abs(m.yaw)>1e6||!Number.isInteger(m.slot)||m.slot<0||m.slot>=9)return
    const next={}
    for(const k of ['w','a','s','d','jump','run','sneak','held','using'])next[k]=m[k]===true

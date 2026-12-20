@@ -2,7 +2,7 @@
 function createMap(variant=0){
 const {sin,cos,floor,ceil,min,max,abs,sqrt,hypot,PI,atan2}=Math, clamp=(x,a,b)=>min(b,max(a,x)),R=46,H=28,S=R*2,idx=(x,y,z)=>(y*S+z+R)*S+x+R,world=new Uint8Array(S*S*H),solid=(x,y,z)=>y<0?4:x< -R||z< -R||x>=R||z>=R||y>=H?0:world[idx(x,y,z)],put=(x,y,z,t)=>world[idx(x,y,z)]=t;
 let seed=28767+variant*3323;function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
-const palette=['','80b947','905738','88848a','494b60','985d37','438652','625669','ddbb7b','36b9cb','bb7542','205c49','cd662a','ffad2d','7e5946','446c88','6c4027','8ca9ad'];
+const palette=['','80b947','905738','88848a','494b60','985d37','438652','625669','ddbb7b','36b9cb','bb7542','205c49','cd662a','ffad2d','7e5946','446c88','6c4027','8ca9ad','bc7844','555a80'];
 function columnTop(x,z){for(let y=H-1;y>=0;y--)if(solid(x,y,z))return y+1;return 0}
 function ground(x,z){for(let y=H-1;y>=0;y--){let t=solid(x,y,z);if(t&&t!==6&&t!==11&&t!==5&&t!==12&&t!==13)return y+1}return 0}
 const pond=(x,z)=>hypot((x-14)/9,(z-1)/10),path=z=>-2+2*sin(z*.29);

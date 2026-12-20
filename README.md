@@ -29,13 +29,28 @@ A browser voxel game with two separate test environments. All balances are value
 | Pick matching block from hotbar | Middle mouse |
 | Select hotbar slot | 1–9 or scroll |
 | Inventory and crafting | E |
+| World chat | T, Enter to send, Esc to cancel |
 | Swap selected slot with offhand | F |
 | Drop one block or entire stack | Q or Ctrl+Q. Tools stay equipped. Walk over a dropped stack to pick it up within five minutes of world time. |
 | Player list, HUD, coordinates, camera | Hold Tab, F1, F3, F5 |
 | Game menu | Escape. The shared world continues running. |
 | BitQuest extras | G farm, V wallet and trading, C claim, R camp, M friends, H help |
 
-Browser and OS shortcuts can take priority. Use double-tap W if Ctrl+W closes tabs. On some Mac keyboards hold Fn for function keys. The inventory uses BitQuest recipes and fixed item types. There is no chat, command console or Creative mode.
+Browser and OS shortcuts can take priority. Use double-tap W if Ctrl+W closes tabs. On some Mac keyboards hold Fn for function keys. There is no command console or Creative mode.
+
+## Chat, inventory and crafting
+
+Chat reaches everyone currently connected to your world. The server assigns each sender a player number, limits messages to 160 characters and accepts one message per second per connection. The browser keeps the latest 60 messages until refresh. Mutes last for this page session. The server saves no transcript. Chat is public, with no human moderation or content filter.
+
+Press E for the 27 storage slots, nine hotbar slots, offhand, helm, vest and personal crafting grid. Drag or click to move stacks. Right-click to split or place one, Shift-click to move quickly, or hover and press 1–9 or F to swap. Ordinary stacks hold 64. Overflow remains in reserve until space opens. The hoe and crystal edge grant their effects while carried. Equip armor by moving it to the matching slot.
+
+Arrange four cedar boards in the 2×2 grid or choose Workbench in the recipe book. Take the result and place it in your hotbar. Right-click unprotected ground to build it, then right-click the workbench to open a 3×3 grid. Shift-click the output to craft as many as the loaded grid allows. Unused materials return on close when space permits. Items held by the cursor or grid are excluded from trading. The server checks the actual world target and the inventory revision before applying a craft.
+
+## Hosting the public simulator
+
+The live game uses Cloudflare Workers static assets, a WebSocket endpoint and a SQLite-backed Durable Object. Cloudflare runs both public worlds independently of your computer. For your own copy, use Node 24 and npm ci, choose a unique Worker name in wrangler.jsonc, sign in with npx wrangler login, and run npx wrangler deploy from the project root. Keep the existing Worker name, binding, migration and object ID when updating a world you already host. Check account limits before publishing. A Git push alone does not deploy this project.
+
+The public simulator never contacts a Bitcoin node. Running the private regtest lab without a personal computer requires an always-on machine for Node and Core. Keep the lab private and use a secure remote connection or SSH forwarding to the loopback web port. Never publish wallet data or expose the RPC listener.
 
 Each world starts with 1,000 reward sats. Enemies award 6, 9 or 14 sats. Sell amber for 5 or grain for 3. Collect a 20 sat daily bonus after a new kill, sale or harvest since the last claim, once per UTC day. Land costs 10. Market sales contribute 2% rounded down. Shop purchases and land fees replenish the pool. Rewards stop when funds are insufficient. Only deposits and withdrawals cross the private chain boundary.
 
@@ -70,12 +85,14 @@ npx wrangler dev --local --port 18763
 node test/controls.cjs http://127.0.0.1:18763
 node test/protocol.cjs http://127.0.0.1:18763
 node test/browser.cjs http://127.0.0.1:18763
+node test/layout.cjs http://127.0.0.1:18763
+node test/social.cjs http://127.0.0.1:18763
 ```
 
-Browser and protocol tests create guest profiles and change test balances on the chosen host.
+Use a fresh local world for terrain tests. The social test sends a chat message and places a workbench locally. Browser and protocol tests create guest profiles and change test balances on the chosen host.
 
 ## Boundaries
 
 Public guests rely on browser storage. There is no account recovery. Anyone can join or create more guests. Each world supports eight simultaneous players and up to 120 saved public profiles, or 64 locally. Unclaimed terrain can be edited by others. There is no fraud protection for real money. History is bounded and is unsuitable for financial accounting. Free hosting has [usage limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-The public deployment uses worker.js, rules.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.
+The public deployment uses worker.js, rules.js, messages.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.

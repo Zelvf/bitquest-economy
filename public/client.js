@@ -1,6 +1,6 @@
 'use strict'
-const slots=[0,-1,10,3,2,1,5,7,14,null],names=['Sunpick','Bronze blade','Cedar boards','Stone','Clay soil','Meadow turf','Cedar logs','Amber ore','Copper ore','Empty hand']
-const ores={1:'Turf',2:'Soil',3:'Stone',4:'Bedrock',5:'Cedar',7:'Amber',10:'Boards',14:'Copper',15:'Frost crystal',16:'Seedbed'}
+const slots=[0,-1,10,3,2,1,5,7,14,null,18,19,15],names=Pack.types.map(Pack.name)
+const ores={1:'Turf',2:'Soil',3:'Stone',4:'Bedrock',5:'Cedar',7:'Amber',10:'Boards',14:'Copper',15:'Frost crystal',16:'Seedbed',18:'Workbench',19:'Mosaic brick'}
 let using=false,lastForward=-Infinity,doubleRun=false,drops=[],camera=0,hideHUD=false,debugView=false
 let ready=false,connected=false,loading=false,active=false,held=false,menu='',keys={},msg='',msgEnd=0,clock=0,swing=-5,hurt=-10
 let p,inv,peers=[],foes=[],claims={},crops={},coins=0,pool=0,stats,slot=0,target,upgrade=false
@@ -22,6 +22,9 @@ socket.onclose=e=>{
 }
 socket.onmessage=e=>{
  const s=JSON.parse(e.data)
+ if(s.kind==='chat')return receiveChat(s)
+ if(s.kind==='chatError')return receiveChat({text:'Wait one second between messages. Limit 160 characters.'})
+ if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
  connected=true;privateNode=!!s.lab
  $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':'SIMULATION · NO CASH VALUE'
@@ -36,12 +39,15 @@ socket.onmessage=e=>{
  return
  }
  if(s.kind==='notice'){
+ if(menu==='chat')return
+ if(menu==='bag'){ $('status').textContent=s.text;return }
  if(menu){show(menu,s.text)}else notify(s.text)
  if(s.text==='Back at camp'){p.yaw=0;p.pitch=-.075}
  return
  }
  if(s.kind!=='state')return
  drops=s.drops||[]
+ const oldRev=p?.packRev
  const a=s.me
  if(!ready){slot=a.slot;p=a}
  else {if(p.hp>a.hp)hurt=s.time;p={...a,yaw:p.yaw,pitch:p.pitch}}
@@ -67,6 +73,7 @@ socket.onmessage=e=>{
  scenery()
  }
  if(!ready&&!privateNode)walletInfo={outside:p.outside??100000}
+ if(oldRev!==p.packRev&&menu==='bag')updateBag()
  ready=true
 }
 function tile(){return floor(p.x/8)+','+floor(p.z/8)}
@@ -104,6 +111,7 @@ function quest(){
 }
 function hint(){
  if(msgEnd>clock)return msg
+ if(target?.type===18)return 'Right-click   Open workbench'
  if(near())return 'Right-click   Trade with Saffron'
  if(target?.mob)return target.mob.kind+'   ·   '+target.mob.hp+' HP    ·    Strike'
  if(target?.block){
@@ -117,11 +125,15 @@ function hint(){
 }
 function show(kind,feedback=''){
  if(!ready)return
- menu=kind;held=using=doubleRun=false;keys={};input()
+ if(menu!==kind&&kind==='bag')bench=feedback==='bench'
+ if(feedback==='bench')feedback=''
+ menu=kind;active=false;chatView()
+ document.querySelector('article').classList.toggle('bag',kind==='bag')
+ held=using=doubleRun=false;keys={};input()
  $('veil').style.display='flex'
  if(document.pointerLockElement)document.exitPointerLock()
  const con=$('content');con.replaceChildren();con.closest('article').scrollTop=0
- $('title').textContent={pause:'Game menu',bag:'Inventory & crafting',claim:'Land charter',shop:'Juniper Market',help:'Field guide',wallet:'Test wallet',world:'Shared worlds'}[kind]
+ $('title').textContent={chat:'World chat',pause:'Game menu',bag:'Inventory & crafting',claim:'Land charter',shop:'Juniper Market',help:'Field guide',wallet:'Test wallet',world:'Shared worlds'}[kind]
  const add=(tag,s)=>{let el=document.createElement(tag);el.textContent=s;con.append(el);return el}
  const text=s=>add('p',s)
  function tags(values){let row=add('div','');row.className='row';for(const v of values){let e=document.createElement('span');e.textContent=v;row.append(e)}}
@@ -132,15 +144,9 @@ function show(kind,feedback=''){
  button('Controls','H',()=>show('help'))
  button('Shared worlds','M',()=>show('world'))
  }else if(kind==='bag'){
- tags(['Logs '+inv[5],'Boards '+inv[10],'Stone '+inv[3],'Amber '+inv[7],'Copper '+inv[14],'Bars '+inv[17],'Crystal '+inv[15],'Seeds '+inv.seeds,'Grain '+inv.grain,'Meals '+inv.meal])
- const recipes=[
- ['boards','4 boards','1 log',inv[5]],['hoe','Field hoe','2 boards + 1 stone',inv[10]>=2&&inv[3]],
- ['bar','Copper bar','2 copper + 1 stone',inv[14]>=2&&inv[3]],
- ['helm','Helm · 20% guard','1 bar + 2 boards',inv[17]&&inv[10]>=2],
- ['vest','Vest · 35% guard','2 bars + 1 crystal',inv[17]>=2&&inv[15]],
- ['edge','Crystal edge','1 bar + 2 crystals',inv[17]&&inv[15]>=2],['meal','Grain loaf','2 grain',inv.grain>=2]]
- for(const [id,title,cost,ok] of recipes)button(title,p.gear[id]?'Equipped':cost,id,!!ok&&!p.gear[id])
- button('Eat loaf','+40 health','eat',inv.meal>0&&p.hp<100)
+ inventoryPanel(con)
+ }else if(kind==='chat'){
+ chatPanel(con)
  }else if(kind==='shop'){
  tags([coins+' test sats',inv[7]+' amber',inv.grain+' grain'])
  button('Sell amber','+5 test sats','sell',inv[7]>0);button('Sell grain','+3 test sats','grain',inv.grain>0)
@@ -169,7 +175,7 @@ function show(kind,feedback=''){
  text('WASD move · Space jump · Left Ctrl or double-tap W to sprint · Left Shift sneak and stop at edges · Mouse to look · Esc menu.')
  text('Left-click attacks or mines. Right-click places blocks, farms with a free hand or trades at the striped stall. Hold to repeat. Middle-click selects a matching block you carry.')
  text('1–9 or wheel selects a slot. F swaps hands. Q drops one block, Ctrl+Q drops the stack. Walk over a drop to pick it up. Tools stay equipped.')
- text('E inventory and crafting · Tab player list · F1 hide HUD · F3 coordinates · F5 camera. Browser or system shortcuts may take priority.')
+ text('T world chat · E inventory and crafting · Tab player list · F1 hide HUD · F3 coordinates · F5 camera. Browser or system shortcuts may take priority.')
  text('G plant or harvest · C claim land · V wallet & market · M worlds · R return to camp. Follow the blue marker to the caves.')
  button('Shared worlds','M',()=>show('world'))
  }
@@ -177,7 +183,8 @@ function show(kind,feedback=''){
 }
 function enter(){
  if(!ready||!connected)return
- menu='';$('veil').style.display='none';active=loading=true;held=using=doubleRun=false;keys={}
+ if(menu==='bag'){bagSend('close');carry.hidden=true;dragging=null;overCell=-1;bench=false}
+ menu='';chatView();$('veil').style.display='none';active=loading=true;held=using=doubleRun=false;keys={}
  try{view.requestPointerLock()?.catch(()=>notify('Arrow keys to aim'))}catch{notify('Arrow keys to aim')}
 }
 $('close').onclick=enter
@@ -202,6 +209,7 @@ view.onmousedown=e=>{
   return
  }
  if(e.button===2){
+  if(!keys.ShiftLeft&&map.aim(p,foes)?.type===18)return show('bag','bench')
   if(near()&&!keys.ShiftLeft)return show('shop')
   using=true;cmd('use')
  }else if(e.button===0){held=true;cmd('act')}
@@ -220,10 +228,14 @@ window.onkeydown=e=>{
  if(e.metaKey||e.altKey||!ready||!connected)return
  const code=e.code
  if(menu){
+  if(menu==='bag'&&overCell>=0&&overCell<48&&!e.repeat&&(/^Digit[1-9]$/.test(code)||code==='KeyF')){
+   e.preventDefault();bagSend('swap',{i:overCell,j:code==='KeyF'?36:Number(code.slice(-1))-1});return
+  }
   if(e.repeat||(['INPUT','SELECT'].includes(e.target.tagName)&&code!=='Escape'))return
   if(code==='Escape'||panels[code]===menu){e.preventDefault();enter()}
   return
  }
+ if(code==='KeyT'&&!e.repeat){e.preventDefault();show('chat');return}
  if(!active&&!panels[code]){if(code==='Enter')enter();return}
  if(['Tab','Space','F1','F3','F5','Escape'].includes(code)||e.ctrlKey) e.preventDefault()
  if(e.repeat)return
@@ -243,7 +255,7 @@ window.onkeydown=e=>{
  if(code==='KeyF')cmd('swap')
  if(code==='KeyQ')cmd(e.ctrlKey?'stack':'drop')
  if(code==='KeyG')cmd('farm')
- if(code==='F1')hideHUD=!hideHUD
+ if(code==='F1'){hideHUD=!hideHUD;chatView()}
  if(code==='F3')debugView=!debugView
  if(code==='F5')camera=(camera+1)%3
  input()

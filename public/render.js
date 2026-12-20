@@ -58,6 +58,13 @@ void main(){
    base*=.66+.48*leaf;
    if(n>.8)base+=vec3(.09,.075,.01);
  }
+ if(m==18.){
+  if(N.y>.5){if(mod(cell.x,5.)==0.||mod(cell.y,5.)==0.)base=vec3(1.,.81,.44);}
+  else if(cell.x<2.||cell.x>13.||cell.y<2.||cell.y>12.)base*=.44;
+  else if(cell.y==10.||cell.y==5.)base*=.68;
+  else if(cell.x>5.&&cell.x<10.&&mod(cell.y,5.)==3.)base=vec3(.35,.94,.77);
+ }
+ if(m==19.){if(mod(cell.y,5.)==0.||mod(cell.x+4.*floor(cell.y/5.),8.)==0.)base*=.45;else if(n>.92)base=vec3(.98,.69,.35);}
  if(m==10.){float row=floor(cell.y/4.);
    if(mod(cell.y,4.)==0.||mod(cell.x+row*7.,15.)==0.)base*=.61;
    else base*=.98+.14*hash(vec3(row,cell.y,0.));}
@@ -196,7 +203,7 @@ function dynamic(){
 }
 function tool(){
  const item=p.bar[slot]
- if(item===9||item>=2&&!inv[slots[item]])return
+ if(item>=slots.length||item===9||item>=2&&!inv[slots[item]])return
  let w=sin(clamp((clock-swing)*6,0,1)*PI),x=min(.715,.405*W/L)-.13*w,y=-.68+sin(clock*2)*.008-.085*w+(active&&(keys.KeyW||keys.KeyS)?.015*sin(clock*12):0);
  if(item<=1){
  for(let j=0;j<11;j++)box(x-.13+j*.022,y+j*.038,.91+j*.012,.079,.064,.081,j%3?'97522c':'edaa52');
@@ -273,13 +280,13 @@ function ui(){
  let size=50,start=m-4.5*size;
  rect(start-5,h-78,460,60,plank,9,'#ffffff4d');
  for(let i=0;i<10;i++){const item=p.bar[i];if(i===9&&item===9)continue;let x=i===9?start-60:start+size*i;rect(x+2,h-71,46,46,slot===i?'#80592d':'#32445b',5,slot===i?gold:'#526175');if(slot===i)rect(x+12,h-76,26,3,gold,1);
- if(item!==9)icon(x+25,h-48,item);label(i===9?'F':i+1,x+6,h-63,10,muted);if(item>=2&&item!==9){let a=inv[slots[item]];label(a,x+43,h-31,12,a?cream:muted,'right',900)}}
+ if(item>=slots.length)label(names[item]?.slice(0,4)||'Item',x+25,h-48,11,cream,'center');else if(item!==9)icon(x+25,h-48,item);label(i===9?'F':i+1,x+6,h-63,10,muted);if(item>=2&&item!==9){let a=p.pack[i===9?36:i]?.[1]||0;label(a,x+43,h-31,12,a?cream:muted,'right',900)}}
  ctx.save();ctx.shadowColor=ink;ctx.shadowBlur=4;label(names[p.bar[slot]],m,h-96,14,cream,'center',850);
- if(w>1100){label('E Pack   M Friends   H Help',24,h-37,14);label(zone()+'  /  '+floor(p.x)+', '+floor(p.z),w-24,h-37,13,cream,'right')}
+ if(w>1100){label('E Pack   T Chat   H Help',24,h-37,14);label(zone()+'  /  '+floor(p.x)+', '+floor(p.z),w-24,h-37,13,cream,'right')}
  ctx.restore();
  for(let i=0;i<4;i++){ctx.save();ctx.translate(m,n);ctx.rotate(i*PI/2);rect(-1.6,3.5,3.2,8,'#14243cb0');rect(-.85,4,1.7,6.6,'white');ctx.restore()}
  if(!active&&!menu){
- rect(m-170,h-206,340,75,plank,10,'#ffffff55');label(connected?(loading?'Click to resume':'Click to explore'):'Connecting…',m,h-180,21,gold,'center',900);label('WASD move  ·  V test wallet  ·  H help',m,h-152,11,cream,'center');
+ rect(m-170,h-206,340,75,plank,10,'#ffffff55');label(connected?(loading?'Click to resume':'Click to explore'):'Connecting…',m,h-180,21,gold,'center',900);label('WASD move  ·  T chat  ·  E pack  ·  H help',m,h-152,11,cream,'center');
  }else if(active){
  let line=hint()
  if(line){ctx.font='700 14px system-ui';let a=ctx.measureText(line).width+32;rect(m-a/2,h-153,a,34,plank,7);label(line,m,h-136,14,cream,'center')}

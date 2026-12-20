@@ -18,10 +18,19 @@ t('walk down both cave entrances and reach connected rooms',()=>{
  seen.add(x+','+z);queue.push([x+1,z],[x-1,z],[x,z-1],[x,z+1])}
  a.ok(seen.has('-11,-25'))
 })
+function craft(p,k){
+ Pack.sync(p)
+ const op=(action,i)=>Pack.operate(p,{op:action,i,shift:true,rev:p.packRev},true)
+ const result=op('fill',Pack.plans.findIndex(plan=>plan[0]===k))
+ if(result)return result
+ a.equal(op('craft'),'')
+ if(['helm','vest'].includes(k))a.equal(op('quick',p.pack.findIndex(item=>item?.[0]===k)),'')
+ return 'Crafted'
+}
 t('ore recipes, armor, combat cooldown, drops and respawn',()=>{
  let w=makeWorld(),p=w.join(1)
- a.equal(w.apply(p,'helm'),'Missing materials')
- Object.assign(p.inv,{14:8,15:3});for(let action of ['bar','bar','bar','bar','helm','vest','edge'])a.match(w.apply(p,action),/Crafted/)
+ a.match(craft(p,'helm'),/Missing/)
+ Object.assign(p.inv,{14:8,15:3});for(let action of ['17','17','17','17','helm','vest','edge'])a.match(craft(p,action),/Crafted/)
  a.equal(p.inv[14],0);a.equal(p.inv[17],0);a.equal(damage(p,19),9)
  let m=w.state.foes[0];Object.assign(p,{x:m.x,z:m.z+1.15,pitch:-.6,slot:1});w.tick()
  a.equal(p.hp,95);a.match(w.apply(p,'act'),/defeated/);a.equal(p.stats.slain,1);a.equal(p.coins,6);w.apply(p,'act');a.equal(p.coins,6)
@@ -29,12 +38,12 @@ t('ore recipes, armor, combat cooldown, drops and respawn',()=>{
 })
 t('sow, grow, protect, harvest and eat',()=>{
  const w=makeWorld(),p=w.join(1);p.x=2.5;p.pitch=-.85
- a.match(w.apply(p,'hoe'),/Crafted/);a.match(w.apply(p,'farm'),/Planted/)
+ a.match(craft(p,'hoe'),/Crafted/);a.match(w.apply(p,'farm'),/Planted/)
  for(let i=0;i<10;i++)w.tick()
  a.match(w.apply(p,'farm'),/Ready/)
  const b=w.join(2);b.x=p.x;b.pitch=p.pitch;a.match(w.apply(b,'farm'),/another farmer/)
  for(let i=0;i<600;i++)w.tick()
- a.match(w.apply(p,'farm'),/Harvest/);a.equal(p.inv.grain,3);w.apply(p,'meal');p.hp=40;w.apply(p,'eat');a.equal(p.hp,80)
+ a.match(w.apply(p,'farm'),/Harvest/);a.equal(p.inv.grain,3);craft(p,'meal');p.hp=40;w.apply(p,'eat');a.equal(p.hp,80)
 })
 t('cross-border mining and placement checked at destination',()=>{
  const w=makeWorld(),p=w.join(1),b=w.join(2)

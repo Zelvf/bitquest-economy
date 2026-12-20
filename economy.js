@@ -1,3 +1,4 @@
+import './public/pack.js'
 // All amounts are integer regtest sats. Only the server can settle an order.
 export const goods={'1':'Turf','2':'Soil','3':'Stone','5':'Logs','7':'Amber','10':'Boards','14':'Copper ore','15':'Crystal','17':'Copper bar',grain:'Grain',meal:'Loaf',seeds:'Seeds'}
 function check(ok,message){if(!ok)throw Error(message)}
@@ -32,6 +33,12 @@ export function settle(s,p,m,receipt){
  return incoming?'Deposit confirmed':'Withdrawal confirmed'
 }
 export function execute(s,p,m,simulated=false){
+ Pack.sync(p)
+ const msg=processOrder(s,p,m,simulated)
+ Pack.sync(p)
+ return msg
+}
+function processOrder(s,p,m,simulated){
  validate(s,p,m)
  const {amount,action,item,qty,offer,to}=m
  let msg

@@ -1,3 +1,4 @@
+const {chat,inventory}=require('./messages.js')
 'use strict'
 const {WebSocketServer}=require('ws')
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto')
@@ -27,7 +28,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  }
  function host(){return '127.0.0.1:'+server.address().port}
  const server=http.createServer((req,res)=>{
- const files={'/icon.svg':'icon.svg','/':'index.html','/terrain.js':'terrain.js','/wallet.js':'wallet.js','/client.js':'client.js','/render.js':'render.js'}
+ const files={'/pack.js':'pack.js','/panels.js':'panels.js','/icon.svg':'icon.svg','/':'index.html','/terrain.js':'terrain.js','/wallet.js':'wallet.js','/client.js':'client.js','/render.js':'render.js'}
  const route=req.url.split('?')[0]
  if(req.headers.host!==host()||req.method!=='GET'||!Object.hasOwn(files,route)){res.writeHead(404);res.end();return}
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"+host()+"; frame-ancestors 'none'; base-uri 'none'")
@@ -104,7 +105,15 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  }
  const p=slot.p
  w.changed=true
- if(m.kind==='input'){
+ if(m.kind==='chat'){
+ const line=chat(slot,m)
+ if(!line)return send(ws,{kind:'chatError'})
+ for(const peer of w.clients.values())send(peer,line)
+ }else if(m.kind==='inventory'){
+ if(w.busy||w.state.pending)return send(ws,{kind:'inventory',error:'Wallet busy. Try again.'})
+ const result=inventory(w,p,m)
+ snapshot(w);send(ws,result)
+ }else if(m.kind==='input'){
  if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||absurd(m.yaw)||!Number.isInteger(m.slot)||m.slot<0||m.slot>=9)return
  p.yaw=m.yaw;p.pitch=Math.max(-1.52,Math.min(1.52,m.pitch));p.slot=m.slot
  slot.input={};for(const k of ['w','a','s','d','jump','run','sneak','held','using'])slot.input[k]=m[k]===true

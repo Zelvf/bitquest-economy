@@ -1,13 +1,9 @@
+import './public/pack.js'
 import {setup,record} from './economy.js'
 'use strict'
 import {createMap} from './server-map.js'
 const {floor,abs,min,max,hypot,sin,cos}=Math
-const slots=[0,-1,10,3,2,1,5,7,14,null]
-const recipes={
- boards:[{5:1},10,4],bar:[{14:2,3:1},17,1],helm:[{17:1,10:2},'helm',1],
- vest:[{17:2,15:1},'vest',1],edge:[{15:2,17:1},'edge',1],hoe:[{10:2,3:1},'hoe',1],
- meal:[{grain:2},'meal',1]
-}
+const slots=[0,-1,10,3,2,1,5,7,14,null,18,19,15]
 const species={
  Gloomling:{hp:3,speed:1.55,power:9,reward:6},
  Bramble:{hp:5,speed:2.15,power:12,reward:9},
@@ -34,7 +30,7 @@ function makeWorld(variant=0,previous){
  const active=new Map(),{foes,claims,crops}=state
  function join(id){
  const p=state.players[id]??=profile(id)
- p.bar??=slots.map((_,i)=>i)
+ Pack.sync(p)
  if(collide(p.x,p.y,p.z))home(p)
  active.set(id,{p,input:{},next:0});return p
  }
@@ -54,6 +50,12 @@ function makeWorld(variant=0,previous){
  return ''
  }
  function apply(p,what){
+ Pack.sync(p)
+ const text=action(p,what)
+ Pack.sync(p,what==='use'&&!(slots[p.bar[p.slot]]>0)?36:p.slot)
+ return text
+ }
+ function action(p,what){
  if(!active.has(p.id)||active.get(p.id).p!==p||typeof what!=='string')return 'Invalid player'
  const inv=p.inv
  if(what==='home'){home(p);return 'Back at camp'}
@@ -65,14 +67,6 @@ function makeWorld(variant=0,previous){
  if(what==='eat'){
  if(!inv.meal||p.hp>=100)return 'No meal needed or available'
  inv.meal--;p.hp=min(100,p.hp+40);return 'Restored health'
- }
- if(Object.hasOwn(recipes,what)){
- const [cost,item,n]=recipes[what],gear=typeof item==='string'&&item!=='meal'
- if(gear&&p.gear[item])return 'Already equipped'
- if(Object.entries(cost).some(([k,v])=>inv[k]<v))return 'Missing materials'
- for(const [k,v] of Object.entries(cost))inv[k]-=v
- if(gear)p.gear[item]=true;else inv[item]+=n
- return gear?'Crafted and equipped':'Crafted'
  }
  if(['sell','buy','upgrade','heal','grain','seed'].includes(what)){
  if(!nearShop(p))return 'Visit the striped stall'
@@ -91,24 +85,26 @@ function makeWorld(variant=0,previous){
  }
  const hand=p.bar[p.slot],main=slots[hand],off=slots[p.bar[9]]
  if(what==='swap'){
-  ;[p.bar[p.slot],p.bar[9]]=[p.bar[9],hand]
+  Pack.operate(p,{op:'swap',i:p.slot,j:36,rev:p.packRev},false)
   return 'Hands swapped'
  }
  if(what==='drop'||what==='stack'){
   if(!main||main<0||!inv[main])return 'Select a block stack to drop'
   if(state.drops.length>=64)return 'Ground item limit reached'
-  const count=what==='stack'?inv[main]:1
+  const count=what==='stack'?p.pack[p.slot][1]:1
   let x=p.x+sin(p.yaw)*1.6,z=p.z-cos(p.yaw)*1.6
   if(collide(x,p.y,z)){x=p.x;z=p.z}
   inv[main]-=count
   state.drops.push({x,y:p.y,z,type:main,count,owner:p.id,time:state.time})
   return 'Dropped '+count
  }
+ if(what==='use'&&p.pack[p.slot]?.[0]==='meal')return action(p,'eat')
  if(!['act','use','farm'].includes(what))return 'Unknown action'
  if(state.time<p.cool)return ''
  p.cool=state.time+.24
  const t=aim(p,foes)
  if(!t)return 'Aim at a nearby target'
+ if(t.type===18&&what==='use'&&!p.sneak)return 'Open the workbench with right-click'
  if(t.mob){
  if(what!=='act')return 'Left-click to attack'
  const a=t.mob;a.hp-=hand===1?(p.gear.edge?4:2):1;a.hit=state.time
@@ -179,7 +175,7 @@ function makeWorld(variant=0,previous){
   if(!solid(floor(d.x),floor(d.y-.01),floor(d.z))&&d.y>1)d.y=max(1,d.y-.25)
   for(const {p} of active.values()){
    if((d.owner!==p.id||age>=2)&&distance(p,d)<1.15&&abs(p.y-d.y)<1.4){
-    p.inv[d.type]+=d.count;state.drops.splice(j,1);break
+    p.inv[d.type]=(p.inv[d.type]||0)+d.count;Pack.sync(p);state.drops.splice(j,1);break
    }
   }
  }
@@ -205,4 +201,4 @@ function makeWorld(variant=0,previous){
 }
 function damage(p,n){return Math.ceil(n*(1-(p.gear.helm?.2:0)-(p.gear.vest?.35:0)))}
 const ceilSeconds=Math.ceil
-export {makeWorld,damage,tile,recipes,species}
+export {makeWorld,damage,tile,species}
