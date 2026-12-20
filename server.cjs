@@ -43,11 +43,11 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  function send(ws,data){if(ws.readyState===1)ws.send(JSON.stringify(data))}
  function snapshot(w){
  const {time,pool,claims,crops,foes,edits,revision}=w.state
- const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw}))
+ const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
  for(const [id,ws] of w.clients){
  if(ws.bufferedAmount>262144)continue
  const me=w.active.get(id).p
- send(ws,{kind:'state',me,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:ws.rev===revision?undefined:edits})
+ send(ws,{kind:'state',drops:w.state.drops,me,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:ws.rev===revision?undefined:edits})
  ws.rev=revision
  }
  }
@@ -105,11 +105,11 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  const p=slot.p
  w.changed=true
  if(m.kind==='input'){
- if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||absurd(m.yaw)||!Number.isInteger(m.slot)||m.slot<0||m.slot>=8)return
+ if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||absurd(m.yaw)||!Number.isInteger(m.slot)||m.slot<0||m.slot>=9)return
  p.yaw=m.yaw;p.pitch=Math.max(-1.52,Math.min(1.52,m.pitch));p.slot=m.slot
- slot.input={};for(const k of ['w','a','s','d','jump','run','held'])slot.input[k]=m[k]===true
+ slot.input={};for(const k of ['w','a','s','d','jump','run','sneak','held','using'])slot.input[k]=m[k]===true
  slot.last=Date.now()
- }else if(m.kind==='do'&&w.state.time>=slot.next&&!w.busy&&!w.state.pending){
+ }else if(m.kind==='do'&&(['swap','drop','stack'].includes(m.action)||w.state.time>=slot.next)&&!w.busy&&!w.state.pending){
  slot.next=w.state.time+.045
  act(w,slot,ws,m.action)
  }else if(m.kind==='economy'){
@@ -133,7 +133,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  for(const s of w.active.values())if(Date.now()-s.last>400)s.input={}
  if(!w.busy&&!w.state.pending){
  w.tick()
- for(const [id,s] of w.active)if(s.input.held)act(w,s,w.clients.get(id),'act')
+ for(const [id,s] of w.active)if(s.input.held||s.input.using)act(w,s,w.clients.get(id),s.input.held?'act':'use')
  }
  snapshot(w);if(ticks%40===0)persist(w)
  }

@@ -2,7 +2,7 @@ import {setup,record} from './economy.js'
 'use strict'
 import {createMap} from './server-map.js'
 const {floor,abs,min,max,hypot,sin,cos}=Math
-const slots=[0,-1,10,3,2,1,5,7]
+const slots=[0,-1,10,3,2,1,5,7,14,null]
 const recipes={
  boards:[{5:1},10,4],bar:[{14:2,3:1},17,1],helm:[{17:1,10:2},'helm',1],
  vest:[{17:2,15:1},'vest',1],edge:[{15:2,17:1},'edge',1],hoe:[{10:2,3:1},'hoe',1],
@@ -29,10 +29,12 @@ function makeWorld(variant=0,previous){
  const state=previous||{time:0,pool:1000,next:1,players:{},edits:{},claims:{},crops:{},revision:0,
  foes:spawns.map(([x,z,kind='Gloomling',y=columnTop(x|0,z|0)],i)=>({i,kind,x,y,z,hx:x,hy:y,hz:z,hp:species[kind].hp,dead:0,hit:-10,wind:0}))}
  setup(state)
+ state.drops??=[]
  for(const [k,v] of Object.entries(state.edits))world[k]=v
  const active=new Map(),{foes,claims,crops}=state
  function join(id){
  const p=state.players[id]??=profile(id)
+ p.bar??=slots.map((_,i)=>i)
  if(collide(p.x,p.y,p.z))home(p)
  active.set(id,{p,input:{},next:0});return p
  }
@@ -87,14 +89,29 @@ function makeWorld(variant=0,previous){
  if(what==='seed')inv.seeds+=3
  return 'Purchased'
  }
- if(!['act','farm'].includes(what))return 'Unknown action'
+ const hand=p.bar[p.slot],main=slots[hand],off=slots[p.bar[9]]
+ if(what==='swap'){
+  ;[p.bar[p.slot],p.bar[9]]=[p.bar[9],hand]
+  return 'Hands swapped'
+ }
+ if(what==='drop'||what==='stack'){
+  if(!main||main<0||!inv[main])return 'Select a block stack to drop'
+  if(state.drops.length>=64)return 'Ground item limit reached'
+  const count=what==='stack'?inv[main]:1
+  let x=p.x+sin(p.yaw)*1.6,z=p.z-cos(p.yaw)*1.6
+  if(collide(x,p.y,z)){x=p.x;z=p.z}
+  inv[main]-=count
+  state.drops.push({x,y:p.y,z,type:main,count,owner:p.id,time:state.time})
+  return 'Dropped '+count
+ }
+ if(!['act','use','farm'].includes(what))return 'Unknown action'
  if(state.time<p.cool)return ''
  p.cool=state.time+.24
  const t=aim(p,foes)
  if(!t)return 'Aim at a nearby target'
  if(t.mob){
- if(what==='farm')return 'Aim at the soil'
- const a=t.mob;a.hp-=p.slot===1?(p.gear.edge?4:2):1;a.hit=state.time
+ if(what!=='act')return 'Left-click to attack'
+ const a=t.mob;a.hp-=hand===1?(p.gear.edge?4:2):1;a.hit=state.time
  if(a.hp<=0){
  a.dead=38;p.stats.slain++;let reward=species[a.kind].reward
  if(a.kind==='Sentinel')inv[15]++
@@ -104,7 +121,10 @@ function makeWorld(variant=0,previous){
  return a.kind+' · '+a.hp+' HP'
  }
  let {x,y,z,type,last}=t
- const placing=p.slot>=2&&what==='act'
+ const id=main>0&&inv[main]?main:off
+ if(what==='use'&&(type===16||(!id||!inv[id])&&p.gear.hoe&&[1,2].includes(type)))what='farm'
+ const placing=what==='use'
+ if(placing&&!(id>0&&inv[id]))return 'Select a block to place'
  if(placing){if(!last)return 'Too close';({x,y,z}=last)}
  if(state.revision>35000&&state.edits[idx(x,y,z)]===undefined&&Object.keys(state.edits).length>=35000)return 'World edit capacity reached'
  if(!allowed(p,x,z))return 'Protected by another player'
@@ -125,23 +145,23 @@ function makeWorld(variant=0,previous){
  }
  if(c&&y>=c.y)return 'Harvest before building'
  if(placing){
- const id=slots[p.slot]
  if(!inv[id])return 'Out of blocks'
  if([...active.values()].some(({p:b})=>abs(b.x-x-.5)<.8&&abs(b.z-z-.5)<.8&&b.y<y+1&&b.y+1.78>y)||foes.some(m=>!m.dead&&abs(m.x-x-.5)<1&&abs(m.z-z-.5)<1&&m.y<y+1&&m.y+1>y))return 'Occupied'
  inv[id]--;p.stats.placed++;change(x,y,z,id);return 'Placed'
  }
- if(p.slot===1)return 'Select the pick to mine'
- p.cool=state.time+(p.upgrade?.18:.36)
+ p.cool=state.time+(hand===0?(p.upgrade?.18:.36):.68)
  if(![6,11,12,13].includes(type))inv[type]=(inv[type]||0)+1
  if(type===7)p.stats.dug++
  change(x,y,z,0)
  return ({7:'Amber +1',14:'Copper ore +1',15:'Frost crystal +1',5:'Cedar log +1',3:'Stone +1'})[type]||'Mined'
  }
  function move(p,i,dt){
- const f=+!!i.w-!!i.s,r=+!!i.d-!!i.a,v=(i.run?7:4.5)*dt/max(1,hypot(f,r))
+ p.sneak=!!i.sneak
+ const f=+!!i.w-!!i.s,r=+!!i.d-!!i.a,v=(p.sneak?1.35:i.run&&f>0?7:4.5)*dt/max(1,hypot(f,r))
  const dx=(cos(p.yaw)*r+sin(p.yaw)*f)*v,dz=(sin(p.yaw)*r-cos(p.yaw)*f)*v
- if(!collide(p.x+dx,p.y,p.z))p.x+=dx
- if(!collide(p.x,p.y,p.z+dz))p.z+=dz
+ const supported=(x,z)=>!p.sneak||!p.ground||i.jump||collide(x,p.y-.55,z)
+ if(supported(p.x+dx,p.z)&&!collide(p.x+dx,p.y,p.z))p.x+=dx
+ if(supported(p.x,p.z+dz)&&!collide(p.x,p.y,p.z+dz))p.z+=dz
  if(i.jump&&p.ground)p.vy=8.2
  p.vy=max(-18,p.vy-22*dt)
  let y=p.y+p.vy*dt;p.ground=false
@@ -153,6 +173,16 @@ function makeWorld(variant=0,previous){
  if(!active.size)return
  const dt=.05;state.time+=dt
  for(let {p,input} of active.values())move(p,input,dt)
+ for(let j=state.drops.length-1;j>=0;j--){
+  const d=state.drops[j],age=state.time-d.time
+  if(age>=300){state.drops.splice(j,1);continue}
+  if(!solid(floor(d.x),floor(d.y-.01),floor(d.z))&&d.y>1)d.y=max(1,d.y-.25)
+  for(const {p} of active.values()){
+   if((d.owner!==p.id||age>=2)&&distance(p,d)<1.15&&abs(p.y-d.y)<1.4){
+    p.inv[d.type]+=d.count;state.drops.splice(j,1);break
+   }
+  }
+ }
  for(let a of foes){
  let spec=species[a.kind]
  if(a.dead){a.dead=max(0,a.dead-dt);if(!a.dead)Object.assign(a,{hp:spec.hp,x:a.hx,z:a.hz,y:a.hy});continue}

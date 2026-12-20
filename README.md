@@ -17,7 +17,25 @@ A browser voxel game with two separate test environments. All balances are value
 2. Have a friend join the same public world or open another tab. Press **M** for world links. Use the player number to send them 1,200 sats under **Transfer**. Reopen Transfer if they joined while it was open.
 3. Choose **Market** to list two boards for 100 sats total. The game holds the boards until purchase or cancellation. A second player can buy them. The seller receives 98 sats and the pool gets 2. Items and payments settle together on the server. Listings survive disconnects.
 4. Withdraw at least 500 sats to your linked test wallet. Open **History** for the latest 40 entries. Private regtest receipts show transaction IDs, block heights and fees. Only use the in-game controls. Direct payments to the displayed address are unsupported.
-5. Click the game to explore. Use WASD to move, mouse to look, 1 to mine, 2 to fight, B to craft, G to farm, E at the striped market and C to claim eligible land. H opens the field guide.
+5. Click the game to explore. Press H for the field guide. The desktop controls follow the [Java Edition defaults](https://www.minecraft.net/en-us/article/minecraft-controls) for common actions.
+
+| Action | Controls |
+|---|---|
+| Move, aim and jump | WASD, mouse, Space |
+| Sprint forward | Left Ctrl while moving forward or double-tap W |
+| Sneak with ledge protection | Hold left Shift |
+| Mine or attack | Left mouse, hold to repeat |
+| Place, use or trade | Right mouse, hold to repeat placement. Sneak to bypass the stall. |
+| Pick matching block from hotbar | Middle mouse |
+| Select hotbar slot | 1–9 or scroll |
+| Inventory and crafting | E |
+| Swap selected slot with offhand | F |
+| Drop one block or entire stack | Q or Ctrl+Q. Tools stay equipped. Walk over a dropped stack to pick it up within five minutes of world time. |
+| Player list, HUD, coordinates, camera | Hold Tab, F1, F3, F5 |
+| Game menu | Escape. The shared world continues running. |
+| BitQuest extras | G farm, V wallet and trading, C claim, R camp, M friends, H help |
+
+Browser and OS shortcuts can take priority. Use double-tap W if Ctrl+W closes tabs. On some Mac keyboards hold Fn for function keys. The inventory uses BitQuest recipes and fixed item types. There is no chat, command console or Creative mode.
 
 Each world starts with 1,000 reward sats. Enemies award 6, 9 or 14 sats. Sell amber for 5 or grain for 3. Collect a 20 sat daily bonus after a new kill, sale or harvest since the last claim, once per UTC day. Land costs 10. Market sales contribute 2% rounded down. Shop purchases and land fees replenish the pool. Rewards stop when funds are insufficient. Only deposits and withdrawals cross the private chain boundary.
 
@@ -49,6 +67,7 @@ npx wrangler dev --local --port 18763
 ```
 
 ```sh
+node test/controls.cjs http://127.0.0.1:18763
 node test/protocol.cjs http://127.0.0.1:18763
 node test/browser.cjs http://127.0.0.1:18763
 ```

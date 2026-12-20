@@ -96,9 +96,9 @@ export class BitQuest extends DurableObject {
   if(!c.w)return this.join(c,m)
   const {p,w,slot}=c
   if(m.kind==='input'){
-   if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||Math.abs(m.yaw)>1e6||!Number.isInteger(m.slot)||m.slot<0||m.slot>=8)return
+   if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||Math.abs(m.yaw)>1e6||!Number.isInteger(m.slot)||m.slot<0||m.slot>=9)return
    const next={}
-   for(const k of ['w','a','s','d','jump','run','held'])next[k]=m[k]===true
+   for(const k of ['w','a','s','d','jump','run','sneak','held','using'])next[k]=m[k]===true
    if(m.yaw!==p.yaw||m.pitch!==p.pitch||m.slot!==p.slot||Object.values(next).some(Boolean))c.last=now
    p.yaw=m.yaw;p.pitch=Math.max(-1.52,Math.min(1.52,m.pitch));p.slot=m.slot
    slot.input=next;c.lastInput=now
@@ -111,7 +111,7 @@ export class BitQuest extends DurableObject {
     w.dirty=true;this.save(w);this.snapshot(w)
    }
    send(c.ws,{kind:'result',text,info:{outside:p.outside??100000}})
-  }else if(m.kind==='do'&&w.state.time>=slot.next){
+  }else if(m.kind==='do'&&(['swap','drop','stack'].includes(m.action)||w.state.time>=slot.next)){
    slot.next=w.state.time+.045;c.last=now
    this.act(c,m.action)
   }
@@ -130,17 +130,17 @@ export class BitQuest extends DurableObject {
   for(const w of this.worlds.values()){
    if(!w.clients.size)continue
    w.tick();w.dirty=true
-   for(const c of w.clients.values())if(c.slot.input.held)this.act(c,'act')
+   for(const c of w.clients.values())if(c.slot.input.held||c.slot.input.using)this.act(c,c.slot.input.held?'act':'use')
    if(this.frame%2===0)this.snapshot(w)
    if(this.frame%200===0)this.save(w)
   }
  }
  snapshot(w,only){
   const {time,pool,claims,crops,foes,edits,revision}=w.state
-  const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw}))
+  const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
   for(const c of only?[only]:w.clients.values()){
    if(c.ws.bufferedAmount>262144)continue
-   send(c.ws,{kind:'state',me:c.p,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:c.rev===revision?undefined:edits})
+   send(c.ws,{kind:'state',drops:w.state.drops,me:c.p,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:c.rev===revision?undefined:edits})
    c.rev=revision
   }
  }

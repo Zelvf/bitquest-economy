@@ -47,7 +47,7 @@ function axis(p){return [sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.
 
 function aim(p,foes){
  let [a,b,c]=axis(p),last;
- for(let t=0;t<5.6;t+=.035){let X=p.x+a*t,Y=p.y+1.58+b*t,Z=p.z+c*t,x=floor(X),y=floor(Y),z=floor(Z);
+ for(let t=0;t<5.6;t+=.035){let X=p.x+a*t,Y=p.y+(p.sneak?1.28:1.58)+b*t,Z=p.z+c*t,x=floor(X),y=floor(Y),z=floor(Z);
  if(X>-8.5&&X< -2.5&&Z>.36&&Z<4.6&&Y>=5&&Y<8.5)return;
  let type=solid(x,y,z);if(type)return {block:true,x,y,z,type,last};
  for(let m of foes)if(!m.dead&&t<3.8&&abs(m.x-X)<.55&&abs(m.z-Z)<.53&&Y>m.y&&Y<m.y+1.23)return {mob:m};

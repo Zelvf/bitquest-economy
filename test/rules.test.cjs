@@ -40,6 +40,37 @@ t('cross-border mining and placement checked at destination',()=>{
  const w=makeWorld(),p=w.join(1),b=w.join(2)
  Object.assign(p,{x:2.5,z:6,coins:10});a.equal(w.apply(p,'claim'),'Plot protected')
  Object.assign(b,{x:2.5,z:8.3,yaw:0,pitch:-.8,coins:10});a.match(w.apply(b,'act'),/Protected/)
- b.slot=2;for(let i=0;i<6;i++)w.tick();a.match(w.apply(b,'act'),/Protected/);a.equal(b.inv[10],8)
+ b.slot=2;for(let i=0;i<6;i++)w.tick();a.match(w.apply(b,'use'),/Protected/);a.equal(b.inv[10],8)
  b.z=6;a.match(w.apply(b,'claim'),/owned/);a.equal(b.coins,10)
+})
+t('attack mines with blocks selected and use places from either hand',()=>{
+ const w=makeWorld(),p=w.join(1)
+ Object.assign(p,{yaw:.5,pitch:-.26,slot:2})
+ a.match(w.apply(p,'act'),/Amber/);a.equal(p.inv[10],8)
+ w.apply(p,'swap');p.slot=0;p.cool=0
+ a.equal(w.apply(p,'use'),'Placed');a.equal(p.inv[10],7)
+ a.equal(w.map.solid(2,5,10),10)
+ const foe=w.state.foes[0]
+ Object.assign(p,{x:foe.x,z:foe.z+1.15,pitch:-.6,slot:1,cool:0})
+ a.match(w.apply(p,'use'),/Left-click/);a.equal(foe.hp,3)
+})
+t('sneak prevents ledge falls and overrides sprint, jump clears ground',()=>{
+ const w=makeWorld(),p=w.join(1),s=w.active.get(1)
+ for(let z=11;z<=13;z++)for(let y=1;y<=4;y++)w.map.put(0,y,z,0)
+ w.tick();s.input={sneak:true,w:true,run:true}
+ for(let i=0;i<30;i++)w.tick()
+ a.ok(p.z<14.5&&p.z>13.69);a.equal(p.y,5)
+ s.input={w:true,run:true}
+ const before=p.z;w.tick();a.ok(before-p.z>.3)
+ for(let i=0;i<5;i++)w.tick()
+ a.ok(p.y<5)
+ w.apply(p,'home');w.tick();s.input={jump:true};w.tick();a.ok(p.y>5)
+})
+t('drop one or stack, other player picks it up once, tools stay equipped',()=>{
+ const w=makeWorld(),p=w.join(1),b=w.join(2)
+ a.match(w.apply(p,'drop'),/Select/)
+ p.slot=2;b.z=12.9
+ w.apply(p,'drop');a.equal(p.inv[10],7);w.tick();a.equal(b.inv[10],9)
+ w.apply(p,'stack');w.tick();w.tick();a.equal(p.inv[10],0);a.equal(b.inv[10],16)
+ a.equal(w.state.drops.length,0)
 })
