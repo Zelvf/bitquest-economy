@@ -1,0 +1,147 @@
+import {execute} from './economy.js'
+import {DurableObject} from 'cloudflare:workers'
+import {makeWorld} from './rules.js'
+
+export default {
+ async fetch(req,env){
+  const url=new URL(req.url)
+  if(url.pathname!=='/play')return new Response('Not found',{status:404})
+  if(req.method!=='GET'||req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426})
+  if(req.headers.get('Origin')!==url.origin)return new Response('Origin rejected',{status:403})
+  return env.GAME.get(env.GAME.idFromName('bitquest-economy-v1')).fetch(req)
+ }
+}
+
+function send(ws,msg){
+ try{if(ws.readyState===1)ws.send(JSON.stringify(msg))}catch{try{ws.close(1011,'Reconnect')}catch{}}
+}
+const guestKey=()=>crypto.randomUUID()+crypto.randomUUID()
+export class BitQuest extends DurableObject {
+ constructor(ctx,env){
+  super(ctx,env)
+  this.sql=ctx.storage.sql
+  this.sql.exec('CREATE TABLE IF NOT EXISTS worlds (name TEXT PRIMARY KEY, body TEXT NOT NULL)')
+  this.worlds=new Map()
+  this.sockets=new Map()
+  this.timer=null
+  this.frame=0
+ }
+ room(name){
+  if(!this.worlds.has(name)){
+   const row=this.sql.exec('SELECT body FROM worlds WHERE name=?',name).toArray()[0]
+   const w=makeWorld(name==='Ridge'?1:0,row?JSON.parse(row.body):undefined)
+   w.name=name;w.state.visitors??={};w.clients=new Map()
+   this.worlds.set(name,w)
+  }
+  return this.worlds.get(name)
+ }
+ save(w){
+  if(!w.dirty)return
+  this.sql.exec('INSERT INTO worlds(name,body) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET body=excluded.body',w.name,JSON.stringify(w.state))
+  w.dirty=false
+ }
+ fetch(){
+  if(this.sockets.size>=24)return new Response('Full',{status:503})
+  const [client,ws]=Object.values(new WebSocketPair())
+  ws.accept()
+  const now=Date.now()
+  const c={ws,last:now,window:now,remaining:48}
+  this.sockets.set(ws,c)
+  ws.addEventListener('message',e=>{try{this.message(c,e.data)}catch(err){console.error('protocol',err.message);this.drop(c,'Please reconnect')}})
+  ws.addEventListener('close',()=>this.drop(c))
+  ws.addEventListener('error',()=>this.drop(c))
+  if(!this.timer)this.timer=setInterval(()=>this.tick(),50)
+  return new Response(null,{status:101,webSocket:client})
+ }
+ drop(c,reason=''){
+  if(!this.sockets.delete(c.ws))return
+  try{c.ws.close(reason?1008:1000,reason)}catch{}
+  if(c.w){
+   const w=c.w
+   w.active.delete(c.p.id);w.clients.delete(c.p.id)
+   if(!w.clients.size)this.save(w)
+   else this.snapshot(w)
+  }
+  if(!this.sockets.size){clearInterval(this.timer);this.timer=null}
+ }
+ join(c,m){
+  if(m.kind!=='join'||!['Vale','Ridge'].includes(m.world))return this.drop(c,'Choose Vale or Ridge')
+  const w=this.room(m.world),s=w.state
+  if(w.clients.size>=8)return this.drop(c,'World full. Choose another world')
+  const candidates=[m.resume,...(Array.isArray(m.local)?m.local.slice(0,8):[])]
+  let token=candidates.find(t=>typeof t==='string'&&t.length===72&&Object.hasOwn(s.visitors,t)&&!w.active.has(s.visitors[t]))
+  const isNew=!token
+  if(!token){
+   if(s.next>120)return this.drop(c,'Guest limit reached')
+   token=guestKey();s.visitors[token]=s.next++
+  }
+  const id=s.visitors[token],p=w.join(id)
+  if(isNew&&w.clients.size){
+   const offset=[-1,1,-2,2,-3,3,-4].find(x=>!w.map.collide(x+.5,5,14.5)&&w.map.solid(x,4,14)&&![...w.active.values()].some(({p:b})=>Math.hypot(x+.5-b.x,14.5-b.z)<.85))
+   if(offset!==undefined)p.x+=offset
+  }
+  Object.assign(c,{w,p,slot:w.active.get(id),lastInput:Date.now()})
+  w.clients.set(id,c);w.dirty=true
+  send(c.ws,{kind:'welcome',id,token,world:m.world})
+  this.snapshot(w)
+ }
+ message(c,data){
+  if(!this.sockets.has(c.ws))return
+  if(typeof data!=='string'||data.length>2048)return this.drop(c,'Message rejected')
+  const now=Date.now()
+  if(now-c.window>=1000){c.remaining=48;c.window=now}
+  if(--c.remaining<0)return this.drop(c,'Slow down')
+  const m=JSON.parse(data)
+  if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
+  if(!c.w)return this.join(c,m)
+  const {p,w,slot}=c
+  if(m.kind==='input'){
+   if(!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch)||Math.abs(m.yaw)>1e6||!Number.isInteger(m.slot)||m.slot<0||m.slot>=8)return
+   const next={}
+   for(const k of ['w','a','s','d','jump','run','held'])next[k]=m[k]===true
+   if(m.yaw!==p.yaw||m.pitch!==p.pitch||m.slot!==p.slot||Object.values(next).some(Boolean))c.last=now
+   p.yaw=m.yaw;p.pitch=Math.max(-1.52,Math.min(1.52,m.pitch));p.slot=m.slot
+   slot.input=next;c.lastInput=now
+  }else if(m.kind==='economy'){
+   if(now<(c.tradeAt||0))return send(c.ws,{kind:'result',text:'Wait a moment and retry.'})
+   c.tradeAt=now+150;c.last=now
+   let text=''
+   if(m.action!=='info'){
+    try{text=execute(w.state,p,m,true)}catch(e){return send(c.ws,{kind:'result',text:e.message})}
+    w.dirty=true;this.save(w);this.snapshot(w)
+   }
+   send(c.ws,{kind:'result',text,info:{outside:p.outside??100000}})
+  }else if(m.kind==='do'&&w.state.time>=slot.next){
+   slot.next=w.state.time+.045;c.last=now
+   this.act(c,m.action)
+  }
+ }
+ act(c,action){
+  const text=c.w.apply(c.p,action)
+  if(text){this.snapshot(c.w,c);send(c.ws,{kind:'notice',text})}
+ }
+ tick(){
+  this.frame++
+  const now=Date.now()
+  for(const c of this.sockets.values()){
+   if(now-c.last>(c.w?900000:10000)||c.ws.readyState!==1){this.drop(c,'Idle session ended');continue}
+   if(c.w&&now-c.lastInput>700)c.slot.input={}
+  }
+  for(const w of this.worlds.values()){
+   if(!w.clients.size)continue
+   w.tick();w.dirty=true
+   for(const c of w.clients.values())if(c.slot.input.held)this.act(c,'act')
+   if(this.frame%2===0)this.snapshot(w)
+   if(this.frame%200===0)this.save(w)
+  }
+ }
+ snapshot(w,only){
+  const {time,pool,claims,crops,foes,edits,revision}=w.state
+  const peers=Array.from(w.active.values(),({p})=>({id:p.id,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw}))
+  for(const c of only?[only]:w.clients.values()){
+   if(c.ws.bufferedAmount>262144)continue
+   send(c.ws,{kind:'state',me:c.p,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:c.rev===revision?undefined:edits})
+   c.rev=revision
+  }
+ }
+}
