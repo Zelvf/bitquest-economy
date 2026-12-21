@@ -31,7 +31,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  }
  function host(){return '127.0.0.1:'+server.address().port}
  const server=http.createServer((req,res)=>{
- const files={'/movement.js':'movement.js','/motion.js':'motion.js','/pack.js':'pack.js','/panels.js':'panels.js','/icon.svg':'icon.svg','/':'index.html','/terrain.js':'terrain.js','/wallet.js':'wallet.js','/client.js':'client.js','/render.js':'render.js'}
+ const files={'/mining.js':'mining.js','/movement.js':'movement.js','/motion.js':'motion.js','/pack.js':'pack.js','/panels.js':'panels.js','/icon.svg':'icon.svg','/':'index.html','/terrain.js':'terrain.js','/wallet.js':'wallet.js','/client.js':'client.js','/render.js':'render.js'}
  const route=req.url.split('?')[0]
  if(req.headers.host!==host()||req.method!=='GET'||!Object.hasOwn(files,route)){res.writeHead(404);res.end();return}
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"+host()+"; frame-ancestors 'none'; base-uri 'none'")

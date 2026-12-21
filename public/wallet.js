@@ -42,7 +42,7 @@ function walletPanel({add,text,tags}){
   if(!p.entries.length)text('No activity yet. Earn a bounty in the valley.')
   for(const row of p.entries.slice(0,n)){
    const box=add('div','');box.className='entry'
-   el(box,'b',(row.delta>0?'+':'')+row.delta)
+   el(box,'b',(row.delta>0?'+':'')+(mainnetView()&&row.mining?Mining.btc(row.delta):row.delta))
    el(box,'span',row.memo)
    el(box,'div',new Date(row.at).toLocaleString()+(row.simulation?' · simulated':''))
    if(row.testReference)el(box,'div','Test signature verified · never broadcast · '+row.testReference.slice(0,12))
@@ -53,18 +53,18 @@ function walletPanel({add,text,tags}){
    }
   }
  }
- if(p.pendingReward&&mainnetView())text('Earlier simulation · '+p.pendingReward.amount+' points reserved. No BTC is owed.')
+ if(p.pendingReward&&mainnetView())text('Earlier simulation · '+Mining.btc(p.pendingReward.amount)+' reserved. No BTC is owed.')
  else if(p.pendingReward)text('Pending admin review · '+p.pendingReward.amount+' test sats reserved. Rejection returns them to your mined balance.')
  if(walletTab==='Withdraw'){
   payoutPanel({add,text,button,con,go})
  }else if(walletTab==='Overview'){
   if(mainnetView()){
-   add('h3',p.mined+' mining points · '+p.blocksMined+' blocks')
-   text('Bitcoin ore earns 50 game points per block. Points and credits have no cash value.')
-   button(con,'Bitcoin withdrawal status',()=>go('Withdraw'),'tab')
+   add('h3',Mining.btc(p.mined)+' · '+p.blocksMined+(p.blocksMined===1?' block':' blocks'))
+   text('Each block adds '+Mining.btc(Mining.block)+'. This game balance has no cash value.')
+   button(con,'Withdraw BTC',()=>go('Withdraw'),'tab')
   }else{
   add('h3','₿  '+p.mined+' mined test sats · '+p.blocksMined+' blocks')
-  text('Break orange ₿ blocks with your sunpick for 50 test sats each. Game credits cannot be withdrawn as Bitcoin.')
+  text('Break orange ₿ blocks with your sunpick for 200 test sats each. Game credits cannot be withdrawn as Bitcoin.')
   button(con,'Withdraw mined test sats',()=>go('Withdraw'),'tab')
   }
   const collected=p.questDay===Math.floor(Date.now()/86400000)
@@ -140,8 +140,11 @@ function requestPayout(data){
 }
 function payoutPanel({add,text,button,con,go}){
  if(mainnetView()){
-  add('h3','Bitcoin withdrawals locked')
-  text('No BTC or SOL transfers are enabled. Do not send funds. Mining points cannot be redeemed for Bitcoin.')
+  add('h3','Withdrawal eligibility')
+  text('You need at least 1,000,000 BitQuest tokens to withdraw.')
+  text(balanceCheck?'Use the balance check on Overview to check your holdings. Payouts are unavailable.':'Token verification is unavailable until BitQuest launches. Withdrawals are closed.')
+  text('No funds have been sent. Do not send SOL.')
+  text('Per player · 0.0002 BTC per rolling hour across both worlds. 100 new blocks reach this limit.')
   return
  }
  const practice=rewardMode==='practice'
@@ -149,7 +152,7 @@ function payoutPanel({add,text,button,con,go}){
  const min=privateNode?500:1
  text('Available · '+p.mined+' mined test sats. '+(privateNode?'Private Bitcoin Core regtest only.':'Simulation only. No BTC or SOL will move.'))
  if(p.pendingReward)return
- if(!privateNode)text('Approvals share a 20,000 test sat limit across both worlds every rolling hour. Submitted sats stay reserved until approval or rejection.')
+ if(!privateNode)text('Each player has a 20,000 test sat limit per rolling hour across both worlds. Submitted sats stay reserved until approval or rejection.')
  if(rewardMode==='disabled'){text('Token verification is unavailable.');return}
  text('Requires at least 1,000,000 BitQuest tokens. '+(practice?'Practice uses a simulated holder. Do not send any funds.':'Devnet tokens only.'))
  if(proof){

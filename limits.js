@@ -1,16 +1,31 @@
-// Fixed Bitcoin amount. No exchange rate or wall-clock hour boundaries.
-export const HOURLY_SATS=20000
+import './public/mining.js'
+export const HOURLY_SATS=Mining.hour
 const HOUR=3600000
-export function recent(s,now){
- if(s.hourlyApprovals)return s.hourlyApprovals.filter(([time])=>time>now-HOUR)
- // Migrate the old bounded history. If earlier approvals could be missing,
- // wait until the oldest visible decision ages out before allowing more.
- const rows=s.reviewHistory||[]
- if(rows.length>=50&&rows.at(-1).closed>now-HOUR)return [[rows.at(-1).closed,HOURLY_SATS],...rows.filter(r=>r.state==='Approved').map(r=>[r.closed,r.amount])]
- return rows.filter(r=>r.state==='Approved'&&r.closed>now-HOUR).map(r=>[r.closed,r.amount])
+export function playerKey(name){
+ if(typeof name!=='string'||!/^[A-Za-z][A-Za-z0-9_]{2,15}$/.test(name))throw Error('Missing player identity')
+ return name.toLowerCase()
 }
-export function allowance(worlds,now=Date.now()){
+export function recent(s,now){
+ const cutoff=now-HOUR
+ if(s.hourlyApprovals?.every(row=>row.length===3))return s.hourlyApprovals.filter(([time])=>time>cutoff)
+ const history=s.reviewHistory||[]
+ const rows=history.filter(r=>r.state==='Approved'&&r.closed>cutoff).map(r=>[r.closed,r.amount,playerKey(r.name)])
+ // Match legacy approvals to receipts. Missing historical receipts expire within an hour.
+ const unmatched=rows.slice()
+ for(const [at,amount] of s.hourlyApprovals||[]){
+  if(at<=cutoff)continue
+  const index=unmatched.findIndex(([t,n])=>at===t&&amount===n)
+  if(index>=0)unmatched.splice(index,1)
+  else rows.push([at,HOURLY_SATS,null])
+ }
+ if(!s.hourlyApprovals&&history.length>=50&&history.at(-1).closed>cutoff)rows.push([history.at(-1).closed,HOURLY_SATS,null])
+ return rows
+}
+export function allowance(worlds,name,now=Date.now()){
+ const player=playerKey(name)
  let remaining=HOURLY_SATS
- for(const s of worlds)for(const [,amount] of recent(s,now))remaining-=amount
+ for(const s of worlds)for(const [,amount,owner] of recent(s,now)){
+  if(owner===player||owner===null)remaining-=amount
+ }
  return Number.isSafeInteger(remaining)?Math.max(0,remaining):0
 }

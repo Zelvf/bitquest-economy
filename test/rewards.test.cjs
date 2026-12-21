@@ -15,13 +15,13 @@ t('unique names and legacy users',()=>{
 t('ore pays once, remains gone after reload, cannot be placed or bought',async()=>{
  const {w,p,slot}=miner()
  p.coins=9000
- const m={amount:50,dest:demoAddress}
+ const m={amount:200,dest:demoAddress}
  await a.rejects(challenge(slot,m,practice,false))
- a.match(w.apply(p,'act'),/50 mined/)
- a.equal(p.mined,50);a.equal(p.coins,9000);a.equal(p.inv[20],undefined)
+ a.match(w.apply(p,'act'),/200 mined/)
+ a.equal(p.mined,200);a.equal(p.coins,9000);a.equal(p.inv[20],undefined)
  const copy=makeWorld(0,JSON.parse(JSON.stringify(w.state)))
  a.equal(copy.map.solid(-2,5,11),0)
- a.equal(copy.join(1).mined,50)
+ a.equal(copy.join(1).mined,200)
  const c=await challenge(slot,m,practice,false)
  const proof={nonce:c.nonce,practice:true}
  const order=await authorize(slot,proof,practice)
@@ -71,4 +71,24 @@ t('Helius read-only preflight isolates mainnet from practice and devnet',async()
  a.equal((await mainnetRead(cfg,undefined,request)).slot,100)
  a.equal((await mainnetRead(cfg,owner,request)).meetsMinimum,true)
  a.deepEqual(methods,['getGenesisHash','getSlot','getGenesisHash','getTokenAccountsByOwner'])
+})
+t('100 new ore blocks reach 0.0002 BTC and existing balances retain their original amount',()=>{
+ const {w,p}=miner()
+ a.equal(Mining.btc(50),'0.0000005 BTC')
+ a.equal(Mining.btc(200),'0.000002 BTC')
+ a.equal(Mining.btc(400),'0.000004 BTC')
+ for(let i=0;i<100;i++){
+  w.map.put(-2,5,11,20)
+  w.state.time+=1
+  a.match(w.apply(p,'act'),/200 mined/)
+ }
+ a.equal(p.mined,20000)
+ a.equal(Mining.btc(p.mined),'0.0002 BTC')
+ const old=JSON.parse(JSON.stringify(w.state))
+ delete old.blockReward
+ old.minePool=49950;old.players[1].mined=50
+ const loaded=makeWorld(0,old)
+ a.equal(loaded.join(1).mined,50)
+ a.equal(loaded.state.minePool,999*200)
+ a.equal(makeWorld(0,loaded.state).state.minePool,999*200)
 })

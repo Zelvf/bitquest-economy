@@ -2,11 +2,11 @@
 
 [Play Vale](https://bitquest-economy.opensa.workers.dev/) · [Play Ridge](https://bitquest-economy.opensa.workers.dev/?world=Ridge)
 
-The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game points. A mint alone cannot enable payouts.
+The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game balances. A mint alone cannot enable payouts.
 
 ## Global pause
 
-On the authenticated admin page choose **Pause game** to save and disconnect both worlds. The pause persists across restarts. Choose **Resume game** and refresh the player page to reconnect. Earlier simulated withdrawals can only be rejected to return points. No game funds can be transferred to Bitcoin.
+On the authenticated admin page choose **Pause game** to save and disconnect both worlds. The pause persists across restarts. Choose **Resume game** and refresh the player page to reconnect. Earlier simulated withdrawals can only be rejected to restore the game balance. No game funds can be transferred to Bitcoin.
 
 | | Public game | Private regtest |
 |---|---|---|
@@ -19,7 +19,7 @@ On the authenticated admin page choose **Pause game** to save and disconnect bot
 
 Choose a unique name using 3–16 letters, numbers or underscores, starting with a letter. Names are case-insensitive. Returning players can name their old character without losing its inventory. Your browser holds a session credential. Only the server can credit rewards or enforce uniqueness. There is no password recovery. Keep your site data private.
 
-Find an orange ₿ block near camp or underground and break it with the sunpick. Each natural block credits 50 **mining points** once, from a separate pool of 50,000 per world. This is a game reward, never Bitcoin proof of work. The mined balance is separate from shop credits, trades, and the practice wallet. It cannot be topped up by a deposit.
+Find an orange ₿ block near camp or underground and break it with the sunpick. Each natural block credits 200 units once, displayed as 0.000002 BTC in the game. The world pool covers 1,000 rewarded blocks. Old balances remain unchanged. This is a game reward, never Bitcoin proof of work. The mined balance is separate from shop credits, trades, and the practice wallet. It cannot be topped up by a deposit.
 
 In a private practice build only, press **V → Withdraw mined test sats**, or use the Escape menu. The public simulator provides an example regtest address and a simulated token holder. It never broadcasts Bitcoin or collects SOL. Review and confirm the simulation. In the private lab, mine at least 500 test sats, enter a regtest bcrt1q address and confirm. Bitcoin Core sends a transaction from an isolated mining wallet and mines one block. Check the receipt in History. The original Transfer tab moves only game credits and linked test funds.
 
@@ -142,7 +142,9 @@ Deploy the game before admin/wrangler.jsonc. Set ADMIN_CHECK only on the admin W
 
 For an isolated practice integration test add the TEST_SIGNER binding for class TestSigner in bitquest-test-signer to a temporary game config and run it with the signer config and practice mode, and the admin Worker separately with wrangler dev --local --port 18772 -c admin/wrangler.jsonc. Supply the local test password on standard input to node test/mining.cjs http://127.0.0.1:18763 http://127.0.0.1:18772 using a fresh local world. The test covers a refund, duplicate decision, reconnect and approval. The separate node signer/admin.cjs preview uses a temporary private Core regtest node and fictional examples only. Neither service needs a Bitcoin private key from the operator.
 
-The simulator permits a combined 20,000 test sats (0.0002 BTC equivalent) of approvals per rolling 60 minutes across Vale and Ridge. Each approval releases its share exactly one hour later. Pending requests reserve player balances only. Rejections restore those balances. The allowance is independent of the exchange rate. On migration, if the previous 50-entry log could omit recent approvals, the queue conservatively waits for that gap to expire. The offline unsigned batch planner requires the caller to supply prior hourly spend including outstanding commitments and counts the proposed network fee against the cap. It has no production ledger or broadcasting capability.
+Each guest username has its own 20,000-unit allowance (0.0002 BTC) per rolling hour across linked characters in Vale and Ridge. A hundred new blocks reach that amount. Other guests have independent allowances. This is a game balance only. The live server rejects withdrawals. Guest names cannot enforce one account per human.
+
+The review simulator counts only approved amounts. Older entries are matched to receipts, with incomplete records conservatively blocking approvals until expiry. The unsigned planner requires a map of spent and reserved amounts keyed by lowercase username. Fees count against the separate daily budget and fee ceiling. No transaction is broadcast.
 
 ## Performance
 

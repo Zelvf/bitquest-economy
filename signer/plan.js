@@ -1,5 +1,5 @@
 // Offline payout preparation only. No private keys, signing or broadcast.
-import {HOURLY_SATS} from '../limits.js'
+import {HOURLY_SATS,playerKey} from '../limits.js'
 import {Transaction,TEST_NETWORK,NETWORK,Address,OutScript} from '@scure/btc-signer'
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const sats=n=>Number.isSafeInteger(n)&&n>0&&n<=2100000000000000
@@ -20,11 +20,16 @@ export function unsignedBatch({network,source,claims,policy,spentToday,spentHour
  const fundingScript=script(source.address,net)
  check(Array.isArray(claims)&&claims.length>0&&claims.length<=25,'Invalid batch size')
  const ids=new Set(usedIds)
+ check(spentHour instanceof Map,'Hourly spend by player required')
+ const totals=new Map(spentHour)
  const outputs=new Map()
  let paid=0
  for(const c of claims){
   check(c.network===network&&c.kind==='approved-reward'&&typeof c.id==='string'&&/^[A-Za-z0-9_-]{8,80}$/.test(c.id)&&!ids.has(c.id),'Invalid or duplicate claim')
   check(sats(c.sats)&&c.sats>=policy.min&&c.sats<=policy.max,'Outside payout limits')
+  const player=playerKey(c.player),used=totals.get(player)
+  check(Number.isSafeInteger(used)&&used>=0&&c.sats<=HOURLY_SATS-used,'Hourly player budget missing or exceeded')
+  totals.set(player,used+c.sats)
   ids.add(c.id)
   script(c.address,net)
   const addr=c.address.toLowerCase()
@@ -37,7 +42,6 @@ export function unsignedBatch({network,source,claims,policy,spentToday,spentHour
  const vbytes=11+69+31*(outputs.size+1)
  const fee=vbytes*policy.rate
  check(fee<=policy.maxFee&&paid+fee<=policy.daily-spentToday,'Fee or daily budget exceeded')
- check(Number.isSafeInteger(spentHour)&&spentHour>=0&&paid+fee<=HOURLY_SATS-spentHour,'Hourly budget missing or exceeded')
  const change=source.sats-paid-fee
  check(change>=500,'Insufficient input or change below minimum')
  const tx=new Transaction()

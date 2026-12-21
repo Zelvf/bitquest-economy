@@ -1,3 +1,4 @@
+import './public/mining.js'
 import './public/movement.js'
 import './public/pack.js'
 import {setup,record} from './economy.js'
@@ -27,7 +28,12 @@ function makeWorld(variant=0,previous){
  foes:spawns.map(([x,z,kind='Gloomling',y=columnTop(x|0,z|0)],i)=>({i,kind,x,y,z,hx:x,hy:y,hz:z,hp:species[kind].hp,dead:0,hit:-10,wind:0}))}
  setup(state)
  state.drops??=[]
+ // Keep remaining block count unchanged in saved worlds.
  state.minePool??=50000
+ if(state.blockReward!==Mining.block){
+  state.minePool=Math.floor(state.minePool/(state.blockReward??50))*Mining.block
+  state.blockReward=Mining.block
+ }
  for(const [k,v] of Object.entries(state.edits))world[k]=v
  const active=new Map(),{foes,claims,crops}=state
  function join(id){
@@ -166,11 +172,11 @@ function makeWorld(variant=0,previous){
  p.cool=state.time+(hand===0?(p.upgrade?.18:.36):.68)
  if(type===20){
   if(hand!==0)return 'Use the sunpick for Bitcoin ore'
-  if(state.minePool<50)return 'Test mining pool empty'
+  if(state.minePool<Mining.block)return 'Mining pool empty'
   change(x,y,z,0)
-  state.minePool-=50;p.mined+=50;p.blocksMined++
-  record(state,p,50,'Bitcoin ore',{mining:true})
-  return 'Bitcoin ore · +50 mined test sats'
+  state.minePool-=Mining.block;p.mined+=Mining.block;p.blocksMined++
+  record(state,p,Mining.block,'Bitcoin ore',{mining:true})
+  return 'Bitcoin ore · +'+Mining.block+' mined test sats'
  }
  if(![6,11,12,13].includes(type))inv[type]=(inv[type]||0)+1
  if(type===7)p.stats.dug++

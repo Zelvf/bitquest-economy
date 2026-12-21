@@ -24,8 +24,8 @@ for(const action of ['reject','approve'])test('Persistent review '+action,()=>{
 const {allowance}=require('../limits.js')
 test('Rolling budget spans worlds, restarts and races, refund never consumes allowance',()=>{
  const states=[0,1].map(()=>({journal:[],players:{}})),t=4000000
- function pending(s,amount){
-  const p={mined:amount,id:1,entries:[]}
+ function pending(s,amount,username='Alex'){
+  const p={username,mined:amount,id:1,entries:[]}
   hold(s,p,{id:1,ref:'BQ-'+crypto.randomUUID(),method:'practice',amount,dest:demoAddress})
   return p
  }
@@ -40,20 +40,24 @@ test('Rolling budget spans worlds, restarts and races, refund never consumes all
  a.equal(finish(b,second,t+2,'reject'),true)
  a.equal(second.mined,8001)
  a.equal(finish(b,pending(b,8000),t+3),true)
+ a.equal(allowance(states,'aLEX',t+4),0)
+ a.equal(allowance(states,'Blair',t+4),20000)
+ a.equal(finish(a1,pending(a1,20000,'Blair'),t+5),true)
+ a.equal(allowance(states,'Blair',t+6),0)
  const restored=JSON.parse(JSON.stringify(states))
- a.equal(allowance(restored,t+3599999),0)
- a.equal(allowance(restored,t+3600000),12000)
- a.equal(allowance(restored,t+3600003),20000)
- const html=page([{...b.reviewHistory[0],state:'Pending'}],'',{limit:20000,remaining:0})
+ a.equal(allowance(restored,"Alex",t+3599999),0)
+ a.equal(allowance(restored,"Alex",t+3600000),12000)
+ a.equal(allowance(restored,"Alex",t+3600003),20000)
+ const html=page([{...b.reviewHistory[0],state:'Pending',remaining:0}],'',{limit:20000,remaining:0})
  a.ok(html.includes('Waiting for hourly allowance')&&!html.includes('Approve & sign test')&&html.includes('Reject'))
 })
 test('Old decisions migrate and 50-row dashboard truncation cannot reset budget',()=>{
- const t=4000000,s={journal:[],reviewHistory:[{state:'Approved',amount:100,closed:t}]}
+ const t=4000000,s={journal:[],reviewHistory:[{name:'Alex',state:'Approved',amount:100,closed:t}]}
  for(let i=0;i<60;i++){
-  const p={mined:10,id:1,entries:[]},ref='BQ-'+crypto.randomUUID()
+  const p={username:"Alex",mined:10,id:1,entries:[]},ref='BQ-'+crypto.randomUUID()
   hold(s,p,{id:1,ref,method:'practice',amount:10,dest:demoAddress})
   decide(s,p,ref,'approve',{simulation:true,testReference:'a'.repeat(64)},[s],t+i)
  }
  a.equal(s.reviewHistory.length,50)
- a.equal(allowance([s],t+100),19300)
+ a.equal(allowance([s],"Alex",t+100),19300)
 })

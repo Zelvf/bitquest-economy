@@ -27,7 +27,7 @@ socket.onclose=e=>{
 }
 socket.onmessage=e=>{
  const s=JSON.parse(e.data)
- if(mainnetView()&&s.text)s.text=s.text.replaceAll('mined test sats','mining points').replaceAll('test sats','credits')
+ if(mainnetView()&&s.text)s.text=s.text.replace(/(\d+) mined test sats/g,(_,n)=>Mining.btc(Number(n))).replaceAll('test sats','credits')
  if(s.kind==='bitcoin'){
   if(menu==='wallet')$('status').textContent='PublicNode · '+(s.height?'mainnet block '+s.height:'unavailable')+(mainnetView()?' · Read only':' · Test signer '+(s.testSigned?'verified':'unavailable')+' · No broadcast')
   return
@@ -51,7 +51,7 @@ socket.onmessage=e=>{
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
  $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
- $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':mainnetView()?'GAME POINTS · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
+ $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':mainnetView()?'GAME BALANCE · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
  try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
  return
  }
@@ -130,7 +130,7 @@ function updateFrame(dt){
  for(let i=particles.length-1;i>=0;i--){let s=particles[i];s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt;s.vy-=10*dt;if((s.life-=dt)<0)particles.splice(i,1)}
 }
 function quest(){
- if(!p.blocksMined)return ['Mine orange ₿ ore','+50']
+ if(!p.blocksMined)return ['Mine ₿ ore','+'+Mining.btc(Mining.block)]
  if(!stats.sold&&inv[7]<2&&!stats.slain)return ['Mine amber ore',inv[7]+' / 2']
  if(inv[7]&&!stats.sold)return ['Trade amber','RMB']
  if(!p.gear.hoe)return ['Craft a hoe','E']
@@ -142,7 +142,7 @@ function quest(){
 }
 function hint(){
  if(msgEnd>clock)return msg
- if(target?.type===20)return mainnetView()?'Bitcoin ore · +50 mining points':'Bitcoin ore · Sunpick · +50 test sats'
+ if(target?.type===20)return mainnetView()?'Bitcoin ore · +'+Mining.btc(Mining.block):'Bitcoin ore · Sunpick · +200 test sats'
  if(target?.type===18)return 'Right-click   Open workbench'
  if(near())return 'Right-click   Trade with Saffron'
  if(target?.mob)return target.mob.kind+'   ·   '+target.mob.hp+' HP    ·    Strike'
@@ -173,7 +173,7 @@ function show(kind,feedback=''){
  if(kind==='pause'){
  text('Multiplayer continues while this menu is open.')
  graphicsMenu(con)
- button(mainnetView()?'Bitcoin withdrawal status':'Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
+ button(mainnetView()?'Withdraw BTC':'Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
  button('Inventory & crafting','E',()=>show('bag'))
  button('Controls','H',()=>show('help'))
  button('Shared worlds','M',()=>show('world'))

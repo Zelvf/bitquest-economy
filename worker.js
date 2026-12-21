@@ -132,18 +132,18 @@ export class BitQuest extends DurableObject {
    await mainnetRead(this.settings,m.owner)
    reply('At least 1,000,000 tokens found. Balance only. No payout authorized.')
   }catch(e){
-   reply(e.message==='At least 1,000,000 BitQuest tokens required'?'Below the 1,000,000 token minimum.':'Cannot verify this wallet. Check the address and retry later.')
+   reply(e.message==='At least 1,000,000 BitQuest tokens required'?'You do not hold enough BitQuest. At least 1,000,000 tokens are required.':'Cannot verify this wallet. Check the address and retry later.')
   }
  }
  // Only available to Workers with a binding to this Durable Object.
  reviewBudget(){
-  return {paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:!!this.settings.BITQUEST_MAINNET_MINT,limit:HOURLY_SATS,remaining:allowance([this.room('Vale').state,this.room('Ridge').state])}
+  return {paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:!!this.settings.BITQUEST_MAINNET_MINT,limit:HOURLY_SATS}
  }
  listReviews(){
-  const rows=[]
+  const rows=[],worlds=[this.room('Vale').state,this.room('Ridge').state]
   for(const world of ['Vale','Ridge']){
    const s=this.room(world).state
-   for(const p of Object.values(s.players))if(p.pendingReward)rows.push({...p.pendingReward,world})
+   for(const p of Object.values(s.players))if(p.pendingReward)rows.push({...p.pendingReward,world,remaining:allowance(worlds,p.username)})
    for(const row of s.reviewHistory||[])rows.push({...row,world})
   }
   return rows.sort((a,b)=>Number(b.state==='Pending')-Number(a.state==='Pending')||(b.closed||b.at)-(a.closed||a.at))
@@ -160,7 +160,7 @@ export class BitQuest extends DurableObject {
    const worlds=[this.room('Vale').state,this.room('Ridge').state]
    let receipt
    if(action==='approve'){
-    if(order.amount>allowance(worlds))return 'limit'
+    if(order.amount>allowance(worlds,p.username))return 'limit'
     try{receipt=await testReceipt(this.settings,order)}catch{return 'unavailable'}
    }
    // Recheck after the signer call. One synchronous save covers both balance and decision.

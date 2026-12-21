@@ -5,8 +5,8 @@ const {unsignedBatch}=require('../signer/plan.js')
 function fixture(){
  const wallet=newWallet()
  const input={network:'regtest',source:{sats:15000,txid:'ab'.repeat(32),index:0,confirmations:3,address:wallet.output.address},
- claims:[1,2].map(i=>({network:'regtest',kind:'approved-reward',id:'reward-0'+i,address:newWallet().output.address,sats:2500})),
- spentToday:0,spentHour:0,usedIds:new Set(),policy:{min:1000,max:3000,daily:8000,rate:1,maxFee:400}}
+ claims:[1,2].map(i=>({network:'regtest',kind:'approved-reward',player:'Miner'+i,id:'reward-0'+i,address:newWallet().output.address,sats:2500})),
+ spentToday:0,spentHour:new Map([['miner1',0],['miner2',0]]),usedIds:new Set(),policy:{min:1000,max:3000,daily:8000,rate:1,maxFee:400}}
  return {wallet,input}
 }
 test('offline batch preserves exact outputs, change and fee',()=>{
@@ -23,7 +23,7 @@ test('reject duplicate, stale, unfunded, practice and over-budget requests',()=>
  const {input}=fixture()
  for(const update of [
  {usedIds:new Set(['reward-01'])},{claims:[input.claims[0],input.claims[0]]},
- {network:'mainnet'},{policy:null},{spentToday:3000},{spentHour:undefined},{spentHour:-1},{spentHour:14828},
+ {network:'mainnet'},{policy:null},{spentToday:3000},{spentHour:undefined},{spentHour:-1},{spentHour:new Map([['miner1',17501],['miner2',0]])},
  {policy:{...input.policy,maxFee:100}},{source:{...input.source,confirmations:0}},
  {source:{...input.source,sats:5400}},
  ...[{kind:'practice'},{network:'practice'},{sats:50},{sats:3001},{sats:1.5},{address:'fake'}].map(c=>({claims:[{...input.claims[0],...c}]}))
@@ -50,4 +50,13 @@ test('isolated Core validates a two-player batch without broadcasting the payout
   a.equal((await lab.cli(null,'getrawmempool')).includes(tx.id),false)
   await lab.verify()
  }finally{if(lab)await lab.close();fs.rmSync(dir,{recursive:true,force:true})}
+})
+test('separate players can each receive the hourly maximum, duplicates across outputs cannot',()=>{
+ const {input}=fixture()
+ input.source.sats=50000
+ input.policy.max=20000;input.policy.daily=50000
+ for(const c of input.claims)c.sats=20000
+ a.equal(unsignedBatch(input).paid,40000)
+ input.claims[1].player='MINER1'
+ a.throws(()=>unsignedBatch(input),/Hourly player/)
 })

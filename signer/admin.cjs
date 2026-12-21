@@ -19,8 +19,8 @@ async function start(port=18766){
   const prev=await cli(null,'getrawtransaction',txid,1,block)
   const index=prev.vout.find(o=>o.scriptPubKey.address===address).n
   const source={address,txid,index,sats:15000,confirmations:1}
-  const claims=['Finch','Rowan'].map(name=>({id:'demo-'+name,network:'regtest',kind:'approved-reward',address:require('./transaction.js').newWallet().output.address,sats:2500}))
-  const plan=unsignedBatch({network:'regtest',source,claims,spentToday:0,spentHour:0,usedIds:new Set(),policy:{min:2000,max:5000,daily:20000,maxFee:400,rate:1}})
+  const claims=['Finch','Rowan'].map(name=>({player:name,id:'demo-'+name,network:'regtest',kind:'approved-reward',address:require('./transaction.js').newWallet().output.address,sats:2500}))
+  const plan=unsignedBatch({network:'regtest',source,claims,spentToday:0,spentHour:new Map([['finch',0],['rowan',0]]),usedIds:new Set(),policy:{min:2000,max:5000,daily:20000,maxFee:400,rate:1}})
   const nonce=randomUUID()
   let status='Awaiting review'
   server=http.createServer(async(req,res)=>{

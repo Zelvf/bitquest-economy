@@ -17,11 +17,12 @@ export function page(rows,error='',budget){
  ${budget?`<article><section><h2>${budget.paused?'Paused':'Running'}</h2>${form((budget.paused?'resume/':'pause/')+budget.revision,budget.paused?'Resume game':'Pause game')}</section>
  <small>Vale and Ridge · Pausing saves both worlds and disconnects everyone. Players can refresh after you resume.</small></article>`:''}
  <h2>Player requests</h2>
- ${budget?.readOnly?`<p>Bitcoin mainnet · Read only. Transfers locked. BitQuest mint ${budget.mint?'configured':'pending'}.</p><p>Shared hourly cap · 20,000 sats (0.0002 BTC)</p><small>Earlier simulation requests can only be rejected and refunded as game points.</small>`:''}
- ${budget&&!budget.readOnly?`<article><strong>${budget.remaining.toLocaleString('en-US')} of ${budget.limit.toLocaleString('en-US')} test sats available</strong><br><small>Shared across both worlds · Rolling 60 minutes</small></article>`:''}
+ ${budget?.readOnly?`<p>Bitcoin mainnet · Read only. Transfers locked. BitQuest mint ${budget.mint?'configured':'pending'}.</p><p>Per player · 0.0002 BTC (20,000 sats) per rolling hour across both worlds</p><small>Earlier simulation requests can only be rejected and returned to the game balance.</small>`:''}
+ ${budget&&!budget.readOnly?`<article><strong>${budget.limit.toLocaleString('en-US')} test sats per player</strong><br><small>Per player across both worlds · Rolling 60 minutes</small></article>`:''}
  ${rows?'<section><h2>'+rows.filter(r=>r.state==='Pending').length+' pending</h2><a style="color:#ffca64" href="/admin">Refresh queue</a></section>'+rows.map(r=>`<article><section><h2>${escape(r.name)} · ${escape(r.world)}</h2><strong>${r.amount.toLocaleString('en-US')} test sats</strong></section>
+ ${!budget?.readOnly&&r.remaining!==undefined?'<p>'+r.remaining.toLocaleString('en-US')+' of 20,000 available for this player</p>':''}
  <small>${new Date(r.at).toISOString()} · ${escape(r.method)}<br>Regtest destination</small><code>${escape(r.dest)}</code>
- ${r.state==='Pending'?budget?.paused?'<small>Paused</small>':'<footer>'+(budget?.readOnly?'':budget&&r.amount>budget.remaining?'<small>Waiting for hourly allowance</small>':form('approve/'+r.id,'Approve & sign test'))+form('reject/'+r.id,'Reject','quiet')+'</footer>':'<em>'+r.state+'</em>'}
+ ${r.state==='Pending'?budget?.paused?'<small>Paused</small>':'<footer>'+(budget?.readOnly?'':budget&&r.amount>r.remaining?'<small>Waiting for hourly allowance</small>':form('approve/'+r.id,'Approve & sign test'))+form('reject/'+r.id,'Reject','quiet')+'</footer>':'<em>'+r.state+'</em>'}
  ${r.ref?'<p>Test signature verified · Simulation reference</p><code>'+r.ref+'</code>':''}</article>`).join('')+
  (budget?.readOnly?'':'<p>Approval uses reserved test sats and a disposable test key. Rejection releases the reservation. Showing the latest 50 decisions per world.</p>'):
  `<article><form action="/login" method="post"><label>Admin password<input type="password" name="password" autocomplete="current-password" required maxlength="96"></label><p role="alert">${error}</p><button>Sign in</button></form></article>`}

@@ -23,7 +23,7 @@ test('Block updates send changed cells and fall back to saved terrain after rest
  w.state.edits[100]=2
  Object.assign(p,{yaw:-.59,pitch:-.33})
  const revision=w.state.revision
- assert.match(w.apply(p,'act'),/50 mined/)
+ assert.match(w.apply(p,'act'),/200 mined/)
  assert.deepEqual(w.editsSince(revision),{[w.map.idx(-2,5,11)]:0})
  assert.deepEqual(w.editsSince(w.state.revision),{})
  const saved=makeWorld(0,JSON.parse(JSON.stringify(w.state)))

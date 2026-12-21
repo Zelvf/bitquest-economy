@@ -56,7 +56,7 @@ export class Review extends DurableObject {
   const result=await game.decideReview(match[2],match[1])
   if(result==='ok')return redirect()
   if(result==='locked'||result==='paused')return reply('Action locked. <a href="/admin">Refresh dashboard</a>',409)
-  if(result==='limit')return reply('The shared hourly limit would be exceeded. This request stays pending. <a href="/admin">Return to review</a>',429)
+  if(result==='limit')return reply('This player’s hourly limit would be exceeded. This request stays pending. <a href="/admin">Return to review</a>',429)
   if(result==='unavailable')return reply('Test signer unavailable. Funds remain reserved. <a href="/admin">Retry</a>',503)
   return reply('Already handled or unavailable. <a href="/admin">Review</a>',409)
  }
