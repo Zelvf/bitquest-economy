@@ -100,6 +100,17 @@ export function complete(s,p,order,receipt){
 }
 
 // Read-only preflight. Never authorize a payout or expose the provider URL.
+export async function inspectMainnetMint(env,mint,request=fetch){
+ pubkey(mint)
+ requireThat(validMintConfig({...env,BITQUEST_MAINNET_MINT:mint}),'Invalid settings')
+ const cfg={SOLANA_RPC_URL:env.HELIUS_MAINNET_RPC_URL}
+ requireThat(await rpc(cfg,request,'getGenesisHash')==='5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d','Wrong network')
+ const account=(await rpc(cfg,request,'getAccountInfo',[mint,{encoding:'jsonParsed',commitment:'finalized'}]))?.value
+ const parsed=account?.data?.parsed,info=parsed?.info
+ requireThat(programs.has(account?.owner)&&account.executable===false&&parsed?.type==='mint'&&info?.isInitialized===true&&
+  Number.isInteger(info.decimals)&&info.decimals>=0&&info.decimals<=18&&typeof info.supply==='string'&&/^\d{1,20}$/.test(info.supply),'Invalid mint')
+ return {mint,program:account.owner,decimals:info.decimals}
+}
 export async function mainnetRead(env,owner,request=fetch){
  const endpoint=env.HELIUS_MAINNET_RPC_URL
  requireThat(typeof endpoint==='string'&&endpoint.startsWith('https://mainnet.helius-rpc.com/'),'Helius mainnet endpoint missing')

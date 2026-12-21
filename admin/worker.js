@@ -20,15 +20,12 @@ export default {async fetch(req,env){
 }}
 export class Review extends DurableObject {
  async fetch(req){return this.ctx.blockConcurrencyWhile(()=>this.handle(req))}
- async handle(req){
-  const store=this.ctx.storage,path=new URL(req.url).pathname,now=Date.now()
-  const token=req.headers.get('Cookie')?.split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
-  if(req.method==='POST'&&path==='/login'){
+ async authenticate(req,pass,now){
+   const store=this.ctx.storage
    const bucket='fail:'+await digest(req.headers.get('CF-Connecting-IP')||'unknown')
    const failures=await store.get(bucket)||[]
    if(failures.filter(t=>t>now-300000).length>=5)return reply(page(null,'Try again in five minutes.'),429)
    const [salt,expected]=this.env.ADMIN_CHECK.split('.')
-   const pass=new URLSearchParams(await req.text()).get('password')
    const key=await crypto.subtle.importKey('raw',enc.encode(pass||'-'),'PBKDF2',false,['deriveBits'])
    const hash=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},key,256)
    if(!pass||!crypto.subtle.timingSafeEqual(hash,Uint8Array.from(atob(expected),c=>c.charCodeAt(0)))){
@@ -37,6 +34,13 @@ export class Review extends DurableObject {
     return reply(page(null,'Sign-in failed.'),401)
    }
    await store.delete(bucket)
+ }
+ async handle(req){
+  const store=this.ctx.storage,path=new URL(req.url).pathname,now=Date.now()
+  const token=req.headers.get('Cookie')?.split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
+  if(req.method==='POST'&&path==='/login'){
+   const error=await this.authenticate(req,new URLSearchParams(await req.text()).get('password'),now)
+   if(error)return error
    const session=crypto.randomUUID()
    await store.put('session',{hash:await digest(session),until:now+1800000})
    return redirect(session)
@@ -46,6 +50,27 @@ export class Review extends DurableObject {
   if(req.method==='POST'&&path==='/logout'){await store.delete('session');return redirect('')}
   const game=this.env.GAME.get(this.env.GAME.idFromName('bitquest-economy-v1'))
   if(req.method==='GET'&&path==='/admin')return reply(page(await game.listReviews(),'',await game.reviewBudget()))
+  if(req.method==='POST'&&path==='/mint/check'){
+   const mint=new URLSearchParams(await req.text()).get('mint')?.trim()
+   delete session.preview
+   await store.put('session',session)
+   const candidate=mint&&await game.inspectMint(mint)
+   if(!candidate)return reply('Could not verify an available Solana mainnet mint. Check the address, RPC and payout settings. <a href="/admin">Return</a>',422)
+   session.preview={...candidate,nonce:crypto.randomUUID(),until:Date.now()+300000}
+   await store.put('session',session)
+   return reply(page(await game.listReviews(),'',await game.reviewBudget(),session.preview))
+  }
+  if(req.method==='POST'&&path==='/mint/activate'){
+   const data=new URLSearchParams(await req.text()),preview=session.preview
+   if(!preview||preview.until<=now||preview.nonce!==data.get('nonce')||preview.mint!==data.get('confirm')?.trim())
+    return reply('Address mismatch or expired review. <a href="/admin">Check again</a>',409)
+   const error=await this.authenticate(req,data.get('password'),now)
+   if(error)return error
+   delete session.preview
+   await store.put('session',session)
+   if(!await game.activateMint(preview))return reply('Activation failed. <a href="/admin">Check current settings</a>',409)
+   return redirect()
+  }
   const download=/^\/transaction\/(BTC-[a-f0-9-]{36})$/.exec(path)
   if(req.method==='GET'&&download){
    const budget=await game.reviewBudget()

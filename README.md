@@ -2,7 +2,7 @@
 
 [Play Vale](https://bitquest-economy.opensa.workers.dev/) · [Play Ridge](https://bitquest-economy.opensa.workers.dev/?world=Ridge)
 
-The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game balances. With the external-wallet policy, receiver, Helius and vault already configured, deploying the actual mint activates eligibility for new mining rewards. A wallet signature is required for each payment.
+The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game balances. With the external-wallet policy, receiver, Helius and vault already configured, activating the actual mint from the dashboard activates eligibility for new mining rewards. A wallet signature is required for each payment.
 
 ## Global pause
 
@@ -130,7 +130,7 @@ The public deployment uses worker.js, rules.js, identity.js, rewards.js, message
 
 ### Optional Helius balance lookup
 
-Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Set BITQUEST_MAINNET_MINT in wrangler.jsonc to the public BitQuest SPL mint on Solana mainnet. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. The lookup alone cannot establish ownership. See external wallet activation below before setting the mint.
+Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Leave BITQUEST_MAINNET_MINT blank in wrangler.jsonc. Use the authenticated dashboard for activation. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. The lookup alone cannot establish ownership. See external wallet activation below before setting the mint.
 
 ## Mainnet status
 
@@ -156,7 +156,9 @@ With a fresh local game running on 127.0.0.1 port 18771, run `node test/perf.cjs
 
 ## External wallet activation
 
-The game Worker uses the external-wallet-v1 policy with mainnet-read-only RPC access. Configure BTC_VAULT_ADDRESS and SOLANA_MAINNET_RECEIVER privately on that Worker. These are public receiving addresses only. The checked-in BITQUEST_MAINNET_MINT is intentionally blank. With Helius and those settings in place, publishing a valid mint enables new mining accrual and the approval flow. Treat mint deployment as a financial launch. Never substitute a sample mint. Rotate any admin password previously shared in chat and test the chosen wallet before launch.
+The game Worker uses the external-wallet-v1 policy with mainnet-read-only RPC access. Configure BTC_VAULT_ADDRESS and SOLANA_MAINNET_RECEIVER privately on that Worker. These are public receiving addresses only. The checked-in BITQUEST_MAINNET_MINT is intentionally blank. With Helius and those settings in place, activating a valid mint enables new mining accrual and the approval flow. Treat mint activation as a financial launch. Never substitute a sample mint. Rotate any admin password previously shared in chat and test the chosen wallet before launch.
+
+In /admin, paste the official public Solana mainnet address under **BitQuest mint** and choose **Check mint**. The server checks finalized mint data and program ownership through Helius. Verify the entire address independently because a valid mint can belong to another token. Within five minutes repeat the address and enter your admin password, then choose **Activate mint for both worlds**. The game checks the mint again and saves it once in its shared SQLite database. This persists across Worker deployments. Changing the active mint requires a separate migration. Connected players must refresh. Activation itself sends no funds.
 
 1. Earned balances start at zero for the mint. Previous credits are ineligible. A player can request 2,000 to 20,000 sats to a lowercase native SegWit P2WPKH address. Holds and recently confirmed payments count toward the rolling 60-minute username allowance across both worlds. Usernames are guest identities. They do not prevent one person from using several accounts.
 2. Helius checks the player's finalized token balance against 1,000,000 whole tokens. An admin can decline and release the hold or reserve one confirmed ordinary vault output using its transaction ID and output index. Exclude collectibles. PublicNode checks the output and estimates the fee. A prepared payment returns at least 500 sats change to the vault and has a maximum 500 sat fee.

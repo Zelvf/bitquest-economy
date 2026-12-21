@@ -1,7 +1,7 @@
 import {Payouts,payoutConfig} from './payouts.js'
 import {motionFrame,patch} from './stream.js'
 import {bitcoinHeight,bitcoinStatus,testReceipt} from './bitcoin.js'
-import {mode,challenge,authorize,demoAddress,mainnetRead} from './rewards.js'
+import {mode,challenge,authorize,demoAddress,mainnetRead,inspectMainnetMint} from './rewards.js'
 import {HOURLY_SATS,allowance} from './limits.js'
 import {hold,decide} from './review.js'
 import {chooseName} from './identity.js'
@@ -27,8 +27,10 @@ const guestKey=()=>crypto.randomUUID()+crypto.randomUUID()
 export class BitQuest extends DurableObject {
  constructor(ctx,env){
   super(ctx,env)
-  this.settings=env
   this.sql=ctx.storage.sql
+  this.sql.exec('CREATE TABLE IF NOT EXISTS token_config (id INTEGER PRIMARY KEY CHECK(id=1), mint TEXT NOT NULL)')
+  const saved=this.sql.exec('SELECT mint FROM token_config WHERE id=1').toArray()[0]
+  this.settings={...env,BITQUEST_MAINNET_MINT:saved?.mint||env.BITQUEST_MAINNET_MINT}
   this.payouts=new Payouts(this)
   this.sql.exec('CREATE TABLE IF NOT EXISTS worlds (name TEXT PRIMARY KEY, body TEXT NOT NULL)')
   this.sql.exec('CREATE TABLE IF NOT EXISTS controls (id INTEGER PRIMARY KEY, paused INTEGER, revision INTEGER)')
@@ -142,8 +144,20 @@ export class BitQuest extends DurableObject {
   if(!['fund','approve','submit','confirm','reject'].includes(action))return false
   try{await this.payouts.run(action,m);return true}catch{return false}
  }
+ async inspectMint(mint){
+  if(this.settings.BITQUEST_MAINNET_MINT||!payoutConfig({...this.settings,BITQUEST_MAINNET_MINT:mint}).active)return null
+  try{return await inspectMainnetMint(this.settings,mint)}catch{return null}
+ }
+ async activateMint(candidate){
+  const checked=await this.inspectMint(candidate.mint)
+  if(!checked||checked.program!==candidate.program||checked.decimals!==candidate.decimals||this.settings.BITQUEST_MAINNET_MINT)return false
+  this.sql.exec('INSERT INTO token_config(id,mint) VALUES(1,?)',checked.mint)
+  this.settings.BITQUEST_MAINNET_MINT=checked.mint
+  for(const c of [...this.sockets.values()])this.drop(c,'BitQuest mint activated. Refresh to reconnect.')
+  return true
+ }
  reviewBudget(){
-  return {payouts:payoutConfig(this.settings),payments:this.payouts.list(),paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:!!this.settings.BITQUEST_MAINNET_MINT,limit:HOURLY_SATS}
+  return {payouts:payoutConfig(this.settings),payments:this.payouts.list(),paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:this.settings.BITQUEST_MAINNET_MINT||"",limit:HOURLY_SATS}
  }
  listReviews(){
   const rows=[],worlds=[this.room('Vale').state,this.room('Ridge').state]

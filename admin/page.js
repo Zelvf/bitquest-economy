@@ -1,7 +1,23 @@
 import {signing} from './signing.js'
 const form=(path,label,cls='')=>`<form method="post" action="/${path}"><button class="${cls}">${label}</button></form>`
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-export function page(rows,error='',budget){
+function mintPanel(budget,preview){
+ if(!budget?.readOnly)return ''
+ if(budget.mint)return `<article><h2>BitQuest mint</h2><code>${escape(budget.mint)}</code><small>Saved for both worlds. Dashboard replacement disabled.</small></article>`
+ return `<article><section><h2>BitQuest mint</h2><em>Solana mainnet</em></section>
+ ${preview?`<p>Initialized mint · ${preview.decimals} decimals</p><code>${escape(preview.mint)}</code>
+ <small>Token program</small><code>${escape(preview.program)}</code>
+ <strong>Check the full address against your official launch record. Any valid mint can pass this check.</strong>
+ <p>Activation is permanent here. Both worlds will reconnect. New mining rewards become eligible for withdrawal. Holders of 1,000,000 tokens can enter the real SOL verification flow after funding is reserved. BTC still requires your wallet signature.</p>
+ <form method="post" action="/mint/activate"><input type="hidden" name="nonce" value="${escape(preview.nonce)}">
+ <label>Repeat the full mint address<input required name="confirm" maxlength="44" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+ <label>Admin password<input required type="password" name="password" autocomplete="current-password"></label>
+ <footer><button>Activate mint for both worlds</button><a style="color:#ffca64" href="/admin">Cancel</a></footer></form><small>Review expires in five minutes.</small>`:
+ `<p>Check the public token address first. This step leaves payouts locked.</p>
+ <form method="post" action="/mint/check"><label>Public mint address<input name="mint" required maxlength="44" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button>Check mint</button></form>`}
+ </article>`
+}
+export function page(rows,error='',budget,preview){
  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
  <title>BitQuest · Payout review</title>
  <style>
@@ -17,6 +33,7 @@ export function page(rows,error='',budget){
  <h1>Game control</h1>
  ${budget?`<article><section><h2>${budget.paused?'Paused':'Running'}</h2>${form((budget.paused?'resume/':'pause/')+budget.revision,budget.paused?'Resume game':'Pause game')}</section>
  <small>Vale and Ridge · Pausing saves both worlds and disconnects everyone. Players can refresh after you resume.</small></article>`:''}
+ ${mintPanel(budget,preview)}
  <h2>Player requests</h2>
  ${signing(budget)}
  ${budget?.readOnly&&!budget?.payouts?.active?`<p>Bitcoin mainnet · Read only. Transfers locked. BitQuest mint ${budget.mint?'configured':'pending'}.</p><p>Per player · 0.0002 BTC (20,000 sats) per rolling hour across both worlds</p><small>Earlier simulation requests can only be rejected and returned to the game balance.</small>`:''}
