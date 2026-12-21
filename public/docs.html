@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mining &amp; rewards · BitQuest Docs</title>
+<meta name="description" content="How to find Bitcoin ore, mine with the Sunpick, calculate rewards and read your BitQuest wallet.">
+<link rel="icon" href="/icon.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcb68;--mint:#8be2c9;--line:#304359;--ink:#ebf2fa;--muted:#aec1d4;--panel:#132337}
+body{margin:0;background:#0b1523;color:var(--ink);font:17px/1.75 system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);background:#101d2e}
+.bar,main{max-width:1120px;margin:auto;padding:0 28px}
+.bar,.brand,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar{height:74px}.brand{color:var(--ink);font:900 20px monospace;letter-spacing:1px;text-decoration:none}
+.brand span{color:var(--muted);font:14px monospace;border-left:1px solid var(--line);padding-left:12px}
+a{color:var(--mint);text-underline-offset:4px}
+.play{background:var(--gold);box-shadow:0 4px #ac6b23;color:#151e29;padding:7px 16px;text-decoration:none;font:bold 15px/1.5 monospace;border-radius:3px}
+main{display:grid;grid-template-columns:218px minmax(0,744px);gap:6%;padding-top:52px}
+nav{align-self:start;position:sticky;top:32px}nav a{display:block;color:var(--muted);text-decoration:none;padding:8px 0;font-size:15px}
+nav a:hover,nav a:focus{color:var(--gold)}
+nav strong,.eyebrow,h2 span,small{font:bold 13px/1.6 monospace;letter-spacing:1.4px;text-transform:uppercase;color:var(--gold)}
+nav strong{display:block;margin-bottom:12px}
+h1,h2,h3{line-height:1.18;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,58px);margin:10px 0 20px}h2{font-size:31px;margin:0 0 20px}h2 span{display:block;margin-bottom:10px}
+h3{font-size:21px;margin:26px 0 8px}p,li,dd{color:var(--muted);margin:0 0 16px}
+b,strong,dt{color:var(--ink)}section,footer{border-top:1px solid var(--line);padding:36px 0;scroll-margin-top:12px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:18px}.hero svg{width:22%;max-width:144px;flex:none}
+aside,.calc{background:var(--panel);padding:20px 24px;margin:22px 0 34px;border-left:4px solid var(--gold)}
+aside strong{color:var(--gold)}.calc{border-color:var(--mint);margin-bottom:14px}
+.calc label,output{display:block}input{display:block;background:#091322;color:var(--ink);font:bold 20px monospace;padding:12px;margin:8px 0 12px;width:100%;border:1px solid #607995;border-radius:4px}
+output{color:var(--mint);font:bold 22px/1.5 monospace;overflow-wrap:anywhere}
+kbd,code{font: .92em monospace;color:#cde8fd;background:#1b2d42;padding:2px 5px;border-radius:3px;overflow-wrap:anywhere}
+kbd{border:1px solid #536880;border-bottom-width:3px}
+table{border-collapse:collapse;width:100%;margin:22px 0;font:15px/1.5 monospace;text-align:right}
+td,th{border-bottom:1px solid var(--line);padding:12px 4px}th{color:var(--muted)}td:first-child,th:first-child{text-align:left}
+dt{font-weight:bold}dd{margin:4px 0 18px}ol{padding-left:23px}li::marker{color:var(--gold);font-weight:bold}
+footer{font-size:15px}a:focus-visible,input:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+@media(max-width:800px){main{display:block;padding-top:22px}nav{position:static;display:flex;gap:6px 18px;flex-wrap:wrap;margin-bottom:28px}nav strong{display:none}nav a{padding:0;font-size:14px}body{font-size:16px}.bar,main{padding-inline:18px}aside,.calc{padding:16px}table{font-size:13px}.brand{gap:6px;font-size:16px}.brand span{padding-left:6px}.play{padding:7px 10px}.hero svg{width:20%}}
+</style>
+</head>
+<body id="top">
+<header><div class="bar"><a class="brand" href="/"><img src="/icon.svg" width="30" height="30" alt="">BITQUEST <span>Docs</span></a><a class="play" href="/">Play ↗</a></div></header>
+<main>
+<nav aria-label="On this page">
+<strong>Player guide</strong>
+<a href="#start">01 &nbsp; First block</a>
+<a href="#mining">02 &nbsp; Mining mechanics</a>
+<a href="#yield">03 &nbsp; Reward calculator</a>
+<a href="#wallet">04 &nbsp; Wallet balances</a>
+<a href="#limits">05 &nbsp; Withdrawal limits</a>
+<a href="#eligibility">06 &nbsp; Token eligibility</a>
+<a href="#proof">07 &nbsp; Wallet verification</a>
+<a href="#settlement">08 &nbsp; BTC settlement</a>
+<a href="#help">09 &nbsp; Troubleshooting</a>
+</nav>
+<article>
+<div class="hero"><div><div class="eyebrow">Vale &amp; Ridge / Field guide</div><h1>Mining &amp; rewards</h1></div>
+<svg viewBox="0 0 128 144" aria-hidden="true">
+<path fill="#192c43" d="M4 111 64 84 124 111 64 141Z"/>
+<path fill="#995122" d="M8 37 64 9 120 37V98L64 126 8 98Z"/>
+<path fill="#ffbf45" d="M8 34 64 6 120 34 64 62Z"/>
+<path fill="#ff931d" d="M8 34 64 62V122L8 94Z"/>
+<path fill="#cd6620" d="M64 62 120 34V94L64 122Z"/>
+<path fill="#ffe399" d="M8 34 64 6 75 11 19 39ZM32 46 44 40 56 46 44 52ZM80 25 91 20 103 26 92 31Z"/>
+<path fill="#ffac32" d="M72 72 84 66V78L72 84ZM96 84 112 76V88L96 96ZM96 54 112 46V58L96 66Z"/>
+<path fill="#fff1b8" transform="matrix(1 .5 0 1 15 46)" fill-rule="evenodd" d="M12 0H17V6H22V0H27V6H30Q44 9 35 21Q46 35 29 39H27V46H22V39H17V46H12V39H5V33H9V12H5V6H12ZM17 12V19H26Q33 15 26 12ZM17 25V33H28Q36 29 28 25Z"/>
+</svg></div>
+<p>Look for orange blocks marked ₿. Each successful break adds <b>200 sats (0.000002 BTC)</b> to your mining total. The server records the reward when it removes the ore from the shared world.</p>
+<aside><strong>Before you mine</strong><br>Withdrawals are closed in the pre-launch game. The displayed BTC amount is a game balance with no cash value. Blocks mined during this period will never become withdrawable. Do not send SOL. Press <kbd>V</kbd> and open <b>Withdraw BTC</b> to check the current status.</aside>
+<section id="start">
+<h2><span>01 / Getting started</span>Mine your first block</h2>
+<ol>
+<li><b>Choose a username.</b> Start with a letter and use 3–16 letters, numbers or underscores. Click Play, then click the world to capture your mouse.</li>
+<li><b>Find exposed ore.</b> Walk with <kbd>WASD</kbd> and look around the grass near camp. If other players have cleared the surface, follow the blue marker to the caves. Press <kbd>F3</kbd> to see your coordinates and <kbd>R</kbd> to return to camp.</li>
+<li><b>Equip the Sunpick.</b> Use the mouse wheel or keys <kbd>1</kbd>–<kbd>9</kbd> to select it in your main hand. If you moved it, open the inventory with <kbd>E</kbd> and return it to your hotbar.</li>
+<li><b>Aim and left-click.</b> Move close enough that the crosshair points directly at the orange face. A successful break removes the block and displays the reward. Hold the button to keep mining along your line of sight.</li>
+<li><b>Check the result.</b> Press <kbd>V</kbd> to see your block count and wallet balance. Use the withdrawal panel to distinguish eligible rewards from the lifetime count.</li>
+</ol>
+<p>Keep the same browser profile and site address. Your browser stores the guest session credential that reconnects you to your character. Clearing site data, leaving private browsing or moving to another domain can prevent recovery. Your username alone cannot restore the character.</p>
+</section>
+<section id="mining">
+<h2><span>02 / Mining mechanics</span>How a block earns a reward</h2>
+<h3>Ore distribution and persistence</h3>
+<p>Vale and Ridge use separate terrain maps. The generator places Bitcoin ore on some exposed turf and replaces selected underground stone blocks at vertical coordinates 1 through 4. Saved terrain edits take precedence over generated ore. If you revisit a mined coordinate, reloading the page will not restore the block.</p>
+<p>Press <kbd>M</kbd> to switch worlds. The two worlds have independent ore supplies, mining pools and character inventories. Other players can reach the same vein first. Once the server removes a block, another swing at the same coordinate cannot claim it again.</p>
+<h3>Target resolution</h3>
+<p>The game sends your position controls and viewing direction to the server. It traces a ray from eye level in increments of 0.035 world units, up to a reach of 5.6 units. The first solid block intercepts the ray. A nearby enemy can intercept the attack before it reaches the ore. Clear the obstruction or change your angle.</p>
+<p>The server checks land ownership, protected ground, tool selection, cooldown and the remaining world reward pool. If the pool contains fewer than 200 sats of game rewards, the block stays in place. A valid break reduces the world pool by 200, credits the player by 200 and increments the block counter by one.</p>
+<h3>Tool throughput</h3>
+<p>The Sunpick has a nominal cooldown of 0.36 seconds. Its market upgrade costs 12 game credits and reduces that interval to 0.18 seconds. You can earn market credits by selling amber or grain at the striped stall. The upgrade shortens the delay between swings. It leaves the reward per block unchanged.</p>
+<p>BitQuest mining is a gameplay mechanic. Your device renders the world and sends inputs. It performs no Bitcoin proof-of-work, and breaking ore creates no Bitcoin network transaction.</p>
+</section>
+<section id="yield">
+<h2><span>03 / Reward calculator</span>Convert blocks to BTC units</h2>
+<p>One BTC contains 100,000,000 satoshis. BitQuest uses integer satoshis for reward calculations and converts the result to BTC for display. Multiply accepted ore breaks by 200, then divide by 100,000,000.</p>
+<div class="calc"><label for="blocks">Successful Bitcoin ore breaks</label><input id="blocks" type="number" min="0" max="1000000" step="1" value="10" inputmode="numeric"><output for="blocks" id="total">2,000 sats · 0.00002 BTC</output></div>
+<p>The calculator shows gross mining value in BTC units. It does not read your account, estimate future availability or establish a right to payment.</p>
+<table><thead><tr><th>Blocks</th><th>Satoshis</th><th>BTC units</th></tr></thead><tbody>
+<tr><td>1</td><td>200</td><td>0.000002</td></tr>
+<tr><td>10</td><td>2,000</td><td>0.00002</td></tr>
+<tr><td>25</td><td>5,000</td><td>0.00005</td></tr>
+<tr><td>50</td><td>10,000</td><td>0.0001</td></tr>
+<tr><td>100</td><td>20,000</td><td>0.0002</td></tr>
+</tbody></table>
+</section>
+<section id="wallet">
+<h2><span>04 / Accounting</span>Read your wallet</h2>
+<dl><dt>Lifetime block count</dt><dd>Counts successful Bitcoin ore breaks for this character. Spending rewards or making a withdrawal request does not roll that count back.</dd>
+<dt>Market credits</dt><dd>Fund purchases, equipment upgrades and land claims. Trading items, harvesting grain and defeating enemies can change this balance. These activities do not generate eligible Bitcoin ore rewards.</dd>
+<dt>Available to request</dt><dd>When payouts are enabled, this amount tracks eligible mining rewards for the active BitQuest token mint in the current world, less amounts already reserved or paid. Earlier game balances remain excluded.</dd></dl>
+<p>For example, a character with 30 pre-launch breaks and 10 eligible breaks would show 40 lifetime blocks. With no prior requests, only 2,000 sats would be available to request. The lifetime count alone would suggest 8,000 sats and overstate eligibility by 6,000 sats.</p>
+</section>
+<section id="limits">
+<h2><span>05 / Withdrawal limits</span>Minimums and rolling allowances</h2>
+<p>When withdrawals open, the minimum request is <b>2,000 sats</b>, or 10 eligible blocks. The maximum is <b>20,000 sats per player per rolling 60 minutes</b>, equivalent to 100 eligible blocks. This limit applies across Vale and Ridge together. Mining can continue while your allowance is in use, subject to ore and pool availability.</p>
+<p>Only one request can be pending per username. Opening a request reserves its amount from the available balance. Pending amounts continue to consume allowance until resolved. A rejected request returns its reservation. Confirmed amounts count for 60 minutes from confirmation.</p>
+<p>Suppose 12,000 sats are confirmed at 14:20. Your remaining allowance is 8,000 sats until 15:20, assuming no other requests. Switching to Ridge or waiting for 15:00 does not reset it. A request also needs enough eligible balance in the world where you submit it.</p>
+</section>
+<section id="eligibility">
+<h2><span>06 / Token eligibility</span>Which holdings qualify?</h2>
+<p>The withdrawal requirement is <b>at least 1,000,000 BitQuest tokens</b> in a Solana mainnet wallet you control. You can play and mine without connecting a wallet. No SOL transfer is required to check holdings or submit the initial request.</p>
+<p>The verifier reads finalized Solana token accounts for the supplied public address and the configured token mint. A mint is the address that identifies a specific token. A matching ticker, logo or display name cannot establish that identity.</p>
+<p>The calculation sums raw integer balances across distinct initialized accounts with the correct owner and mint. For a token with <i>d</i> decimal places, the threshold is <code>1,000,000 × 10ᵈ</code> base units. Two qualifying token accounts under one owner with 600,000 and 400,000 tokens meet the threshold. Holdings split between different wallet owners do not combine.</p>
+<p>Holdings are checked again during processing. Moving tokens away can interrupt verification. When the wallet accepts requests, supply your public Solana address, a lowercase 42-character Bitcoin mainnet native SegWit P2WPKH address beginning with <code>bc1q</code>, and an integer amount in sats. Verify the entire Bitcoin destination before submitting.</p>
+</section>
+<section id="proof">
+<h2><span>07 / Wallet verification</span>Match a transfer to a request</h2>
+<aside><strong>Real cost when enabled</strong><br>The verification transfer and Solana network fee are nonrefundable. Verification cannot guarantee a Bitcoin payout. Never send SOL while withdrawals are closed, in response to chat instructions or before your own request reaches <b>Verify wallet</b>.</aside>
+<p>After eligibility checks and funding reservation, the wallet can display a specific sender, receiver, amount and memo. The transfer ranges from 10,000 to 19,999 lamports (0.000010000 to 0.000019999 SOL), plus the network fee. The amount is assigned to the request. Rounding it or reusing an earlier amount can invalidate verification.</p>
+<p>The verifier checks a successful finalized transaction, the source wallet signature, the destination’s net balance increase, the exact transfer amount and the request ID in the memo. The amount alone cannot prove wallet control. If your wallet cannot include the required memo, stop.</p>
+<p>If you already sent the transfer, retain the transaction signature. Submit that same signature again if finalization is delayed. <b>Do not send a second transfer.</b> The game never needs a seed phrase or private key.</p>
+</section>
+<section id="settlement">
+<h2><span>08 / BTC settlement</span>Follow a withdrawal</h2>
+<dl><dt>Requested</dt><dd>The amount is reserved. No verification transfer is due at this stage.</dd>
+<dt>Verify wallet</dt><dd>The request has its own transfer instructions. Check every field and the nonrefundable cost before proceeding.</dd>
+<dt>Verified</dt><dd>The Solana proof passed. Bitcoin settlement is still outstanding.</dd>
+<dt>Awaiting signature</dt><dd>The Bitcoin payment requires a separate wallet signature. No additional SOL is required.</dd>
+<dt>Confirming</dt><dd>A Bitcoin transaction ID is available. Check the destination and amount in your receiving wallet. The transaction still needs on-chain confirmation.</dd>
+<dt>Confirmed</dt><dd>The game has checked the Bitcoin transaction against the expected payment and observed a block confirmation.</dd>
+<dt>Rejected</dt><dd>The reserved mining amount returns to the available balance.</dd></dl>
+<p>The payment policy caps the Bitcoin network fee at 500 sats per transaction. A suitable transaction may be delayed when network fees are high. The Solana proof and Bitcoin payment settle independently, so neither a successful proof nor a Bitcoin network height lookup establishes receipt of BTC.</p>
+</section>
+<section id="help">
+<h2><span>09 / Troubleshooting</span>When the numbers don’t change</h2>
+<h3>The ore is visible but won’t break</h3>
+<p>Select the Sunpick in your main hand, step closer and aim at an exposed face. Use <kbd>C</kbd> to inspect the plot. Another player’s land claim protects an 8 × 8 column from bedrock to sky. Protected ground and exhausted pools also prevent mining.</p>
+<h3>I disconnected during a swing</h3>
+<p>Allow the browser to reconnect. It requests a fresh snapshot using the current session. Check the wallet and the block’s position before repeating an action. An animation on your screen cannot confirm that the server accepted the break.</p>
+<h3>I have enough blocks but can’t withdraw</h3>
+<p>Check the wallet’s current availability message, eligible balance, pending request and rolling allowance in that order. If verification is unavailable, sending SOL cannot enable it. If an existing request is still processing, keep its request ID and any transaction signatures.</p>
+</section>
+<footer><a href="#top">Back to top ↑</a><a class="play" href="/">Play BitQuest ↗</a></footer>
+</article></main>
+<script src="/mining.js"></script><script src="/docs.js"></script>
+</body></html>

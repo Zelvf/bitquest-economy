@@ -34,8 +34,8 @@ article.bag .mainPack{flex:0 0 calc(9 * var(--sz) + 32px)}article.bag .book p{ma
 #joinGame h1{font:900 40px monospace;letter-spacing:1px;color:#ffce68;margin:10px 0 24px}
 #joinGame input{display:block;width:100%;padding:13px;margin:10px 0;color:white}
 #joinGame button{background:#ffc95f;color:#162434;text-align:center;padding:13px}
-#nameError{color:#ffab88}
+#joinGame a{display:block;color:#a4e8db;text-align:center;margin-top:18px;font-size:14px}#nameError{color:#ffab88}
 </style>
 <canvas id="view"></canvas><canvas id="hud"></canvas><div id="fail" role="status"></div><div id="veil"><article><small>BITQUEST &nbsp; / &nbsp; <span id="mode">GAME WALLET</span></small><h1 id="title"></h1><section id="content"></section><div id="status"></div><button id="close">Return to valley</button></article></div>
-<div id="start" hidden><form id="joinGame"><small>MULTIPLAYER</small><h1>BITQUEST</h1><label for="username">Choose a username</label><input id="username" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="nameError" role="alert"></p><button>Play →</button></form></div>
+<div id="start" hidden><form id="joinGame"><small>MULTIPLAYER</small><h1>BITQUEST</h1><label for="username">Choose a username</label><input id="username" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="nameError" role="alert"></p><button>Play →</button><a href="/docs" target="_blank" rel="noopener">Mining &amp; rewards guide ↗</a></form></div>
 <script src="mining.js"></script><script src="terrain.js"></script><script src="render.js"></script><script src="wallet.js"></script><script src="pack.js"></script><script src="panels.js"></script><script src="movement.js"></script><script src="motion.js"></script><script src="client.js"></script></html>

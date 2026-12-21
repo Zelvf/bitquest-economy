@@ -247,6 +247,7 @@ function show(kind,feedback=''){
  button(mainnetView()?'Withdraw BTC':'Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
  button('Inventory & crafting','E',()=>show('bag'))
  button('Controls','H',()=>show('help'))
+ button('Mining & rewards guide','↗',()=>window.open('/docs','_blank','noopener'))
  button('Shared worlds','M',()=>show('world'))
  }else if(kind==='bag'){
  inventoryPanel(con)
@@ -282,6 +283,7 @@ function show(kind,feedback=''){
  text('1–9 or wheel selects a slot. F swaps hands. Q drops one block, Ctrl+Q drops the stack. Walk over a drop to pick it up. Tools stay equipped.')
  text('T world chat · E inventory and crafting · Tab player list · F1 hide HUD · F3 coordinates · F5 camera. Browser or system shortcuts may take priority.')
  text('G plant or harvest · C claim land · V wallet & market · M worlds · R return to camp. Follow the blue marker to the caves.')
+ button('Mining & rewards guide','↗',()=>window.open('/docs','_blank','noopener'))
  button('Shared worlds','M',()=>show('world'))
  }
  if(mainnetView()&&['shop','claim','wallet'].includes(kind)){
