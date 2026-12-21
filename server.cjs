@@ -1,18 +1,24 @@
 const {mode,challenge,authorize}=require('./rewards.js')
 const settings={REWARD_MODE:'practice',...process.env}
-const {chooseName}=require('./identity.js')
+const {Accounts}=require('./accounts.js')
+const {DatabaseSync}=require('node:sqlite')
 const {chat,inventory}=require('./messages.js')
 'use strict'
 const {WebSocketServer}=require('ws')
-const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto')
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 const {makeWorld}=require('./rules.js')
 const {submit,reconcile}=require('./settlement.cjs')
-const hash=s=>crypto.createHash('sha256').update(s).digest('hex')
+
 
 async function createServer({dir=path.join(__dirname,'data')}={}){
  fs.mkdirSync(dir,{recursive:true,mode:0o700})
  const lab=await require('./lab.cjs').startLab(dir)
  try{
+ const db=new DatabaseSync(path.join(dir,'accounts.sqlite'))
+ const accounts=new Accounts({exec(q,...params){
+  const rows=db.prepare(q).all(...params)
+  return {toArray:()=>rows}
+ }},true)
  const worlds=new Map()
  for(const name of ['Vale']){
  const file=path.join(dir,name+'.json')
@@ -39,7 +45,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  res.setHeader('Content-Type',route==='/icon.svg'?'image/svg+xml':route.endsWith('.webp')?'image/webp':(route==='/'||route==='/game'||route==='/docs')?'text/html; charset=utf-8':'text/javascript; charset=utf-8')
  res.end(fs.readFileSync(path.join(__dirname,'public',files[route])))
  })
- const sockets=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
+ const sockets=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
  server.on('upgrade',(req,sock,head)=>{
  if(req.url!=='/play'||req.headers.host!==host()||req.headers.origin!=='http://'+host()||sockets.clients.size>=20)return sock.destroy()
  sockets.handleUpgrade(req,sock,head,ws=>sockets.emit('connection',ws))
@@ -85,12 +91,12 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
   finally{w.busy=false}
  }
  sockets.on('connection',ws=>{
- let w,slot,remaining=90,windowStart=Date.now()
+ let w,slot,checking=false,remaining=90,windowStart=Date.now()
  const hello=setTimeout(()=>ws.close(1008),180000)
  ws.on('error',()=>ws.terminate())
  ws.on('close',()=>{
  clearTimeout(hello)
- if(!slot)return
+ if(!slot||w.clients.get(slot.p.id)!==ws)return
  w.changed=true
  w.clients.delete(slot.p.id);w.active.delete(slot.p.id);persist(w);snapshot(w)
  })
@@ -102,18 +108,19 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  if(!slot){
  if(m.kind!=='join'||!worlds.has(m.world))return ws.close(1008,'World unavailable')
  w=worlds.get(m.world)
- if(w.clients.size>=8)return ws.close(1008,'World full')
- const candidates=[m.resume,...(Array.isArray(m.local)?m.local.slice(0,8):[])]
- let token=candidates.find(t=>typeof t==='string'&&w.state.visitors[hash(t)]&&!w.active.has(w.state.visitors[hash(t)]))||''
- let id=w.state.visitors[hash(token)]
- const chosen=chooseName(id&&!w.active.has(id)?w.state.players[id]:null,m.username,Object.values(w.state.players))
- if(!chosen.username)return send(ws,{kind:'name',error:chosen.error})
- if(!id||w.active.has(id)){
- if(w.state.next>64)return ws.close(1008,'Private profile limit')
- token=crypto.randomBytes(24).toString('hex');id=w.state.next++;w.state.visitors[hash(token)]=id
+ if(checking)return
+ checking=true
+ const live=()=>ws.readyState===1&&!slot
+ accounts.authorize(m,[w],'local',live,({username,token,expires,id})=>{
+ if(id&&w.clients.has(id)){
+  const old=w.clients.get(id)
+  old.close(1008,'Signed in elsewhere')
+  w.clients.delete(id);w.active.delete(id)
  }
+ ws.session=token;ws.expires=expires
+ if(id===undefined)id=w.state.next++
  clearTimeout(hello);const fresh=!w.state.players[id],p=w.join(id)
- p.username=chosen.username
+ p.username=username
  if(fresh&&w.clients.size){
   const offset=[-1,1,-2,2,-3,3,-4].find(x=>!w.map.collide(x+.5,5,14.5)&&w.map.solid(x,4,14)&&![...w.active.values()].some(({p:b})=>Math.hypot(x+.5-b.x,14.5-b.z)<.85))
   if(offset!==undefined)p.x+=offset
@@ -121,8 +128,14 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  slot=w.active.get(id);slot.last=Date.now()
  w.clients.set(id,ws);w.changed=true
  send(ws,{kind:'welcome',rewardMode:mode(settings),username:p.username,id,token,world:w.name,lab:true})
- snapshot(w);return
+ save(w);snapshot(w)
+ }).then(result=>{if(result?.error&&live())send(ws,{kind:'name',error:result.error})})
+ .catch(()=>ws.close(1011,'Sign-in unavailable')).finally(()=>{checking=false})
+ return
  }
+ if(ws.readyState!==1||w.clients.get(slot.p.id)!==ws)return
+ if(m.kind==='logout'){accounts.logout(ws.session);return ws.close(1008,'Signed out')}
+ if(Date.now()>=ws.expires)return ws.close(1008,'Session expired')
  const p=slot.p
  w.changed=true
  if(['requestReward','checkReward'].includes(m.kind)){
@@ -161,6 +174,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  let ticks=0
  const timer=setInterval(()=>{
  ticks++
+ for(const ws of sockets.clients)if(Date.now()>=ws.expires)ws.close(1008,"Session expired")
  for(const w of worlds.values()){
  if(!w.clients.size)continue
  w.changed=true
@@ -177,7 +191,7 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  for(let w of worlds.values())persist(w)
  const drained=new Promise(r=>sockets.close(r))
  for(let ws of sockets.clients)ws.terminate()
- await drained
+ await drained;db.close()
  await new Promise(r=>server.close(r))
  await Promise.all([...worlds.values()].map(w=>w.job));await lab.close()
  }

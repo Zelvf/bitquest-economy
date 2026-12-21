@@ -2,8 +2,8 @@ import './public/mining.js'
 export const HOURLY_SATS=Mining.hour
 const HOUR=3600000
 export function playerKey(name){
- if(typeof name!=='string'||!/^[A-Za-z][A-Za-z0-9_]{2,15}$/.test(name))throw Error('Missing player identity')
- return name.toLowerCase()
+ if(typeof name!=='string'||!name.trim()||[...name].length>24)throw Error('Missing player identity')
+ return name.normalize('NFC').toLowerCase()
 }
 export function recent(s,now){
  const cutoff=now-HOUR

@@ -7,9 +7,11 @@ async function run(){
  for(let i=0;i<8;i++){
   const s=new WS(url,{origin})
   sockets.push(s)
-  s.on('open',()=>s.send(JSON.stringify({kind:'join',stream:1,world:'Ridge',username:'Room'+crypto.randomUUID().slice(0,8)})))
+  s.on('error',e=>{s.failure=e})
+  s.on('open',()=>s.send(JSON.stringify({kind:'join',action:'register',password:crypto.randomUUID(),stream:1,world:'Ridge',username:'Room'+crypto.randomUUID().slice(0,8)})))
   s.on('message',raw=>{
    const m=JSON.parse(raw)
+   if(m.kind==='name')s.failure=Error(m.error)
    if(m.kind==='welcome')s.id=m.id
    if(m.kind!=='motion')return
    if(m.me)assert.equal(m.me.id,s.id)
@@ -18,7 +20,13 @@ async function run(){
   })
   await wait(100)
  }
- await wait(1000)
+ // Start measuring frames only after all eight registrations have completed.
+ const deadline=Date.now()+15000
+ while(sockets.some(s=>s.players?.length!==8)&&Date.now()<deadline){
+  const failed=sockets.find(s=>s.failure)
+  if(failed)throw failed.failure
+  await wait(50)
+ }
  for(const [i,s] of sockets.entries()){
   assert.equal(s.players.length,8)
   s.frames=s.bytes=0

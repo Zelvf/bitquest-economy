@@ -1,17 +1,12 @@
 const t=require('node:test'),a=require('node:assert/strict'),bs58=require('bs58').default
 const {mode,challenge,authorize,complete,demoAddress,address}=require('../rewards.js')
-const {makeWorld}=require('../rules.js'),{chooseName}=require('../identity.js')
+const {makeWorld}=require('../rules.js')
 const practice={REWARD_MODE:'practice'}
 function miner(){
  const w=makeWorld(),p=w.join(1),slot=w.active.get(1)
  Object.assign(p,{username:'Miner',yaw:-.59,pitch:-.33})
  return {w,p,slot}
 }
-t('unique names and legacy users',()=>{
- a.ok(chooseName(null,'a',[]).error)
- a.ok(chooseName(null,'Alice',[{username:'ALICE'}]).error)
- a.equal(chooseName({username:'Amy'},'Alice',[]).username,'Amy')
-})
 t('ore pays once, remains gone after reload, cannot be placed or bought',async()=>{
  const {w,p,slot}=miner()
  p.coins=9000

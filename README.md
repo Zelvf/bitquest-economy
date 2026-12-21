@@ -120,13 +120,17 @@ node test/layout.cjs http://127.0.0.1:18763
 node test/social.cjs http://127.0.0.1:18763
 ```
 
-Use a fresh local world for terrain tests. The social test sends a chat message and places a workbench locally. Browser and protocol tests create guest profiles and change test balances on the chosen host.
+Use a fresh local world for terrain tests. The social test sends a chat message and places a workbench locally. Browser and protocol tests create player accounts and change test balances on the chosen host.
 
 ## Boundaries
 
-Public guests rely on browser storage. There is no account recovery. Anyone can join or create more guests. Each world supports eight simultaneous players and up to 120 saved public profiles, or 64 locally. Unclaimed terrain can be edited by others. There is no fraud protection for real money. History is bounded and is unsuitable for financial accounting. Free hosting has [usage limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+Players create an account with a username (6–24 characters) and password (6–256 characters). Username lookup trims surrounding whitespace, normalizes NFC and ignores case. Passwords preserve spaces and case. Existing guests must register their old name once from a browser with the matching guest token. Shorter existing names are preserved. Never clear site data before migration. There is no password recovery.
 
-The public deployment uses worker.js, rules.js, identity.js, rewards.js, messages.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.
+The shared accounts table stores salted scrypt verifiers and session digests. Each login issues a 24-hour session and revokes the previous login. The browser uses sessionStorage for refreshes and reconnects. Use Esc → Log out to end a session. Back up the account database alongside world saves. The local Node server stores it under data/accounts.sqlite. The Cloudflare game stores it beside both worlds in the same Durable Object. Login throttling is in memory and resets on process restart.
+
+Anyone can create more accounts. Each world supports eight simultaneous players and up to 120 saved public profiles, or 64 locally. Unclaimed terrain can be edited by others. There is no fraud protection for real money. History is bounded and is unsuitable for financial accounting. Free hosting has [usage limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+The public deployment uses worker.js, rules.js, accounts.js, rewards.js, messages.js, economy.js, server-map.js and public/. The private server and Bitcoin adapter are separate. Neither environment shares saves with the original game.
 
 ### Optional Helius balance lookup
 
@@ -142,7 +146,7 @@ Deploy the game before admin/wrangler.jsonc. Set ADMIN_CHECK only on the admin W
 
 For an isolated practice integration test add the TEST_SIGNER binding for class TestSigner in bitquest-test-signer to a temporary game config and run it with the signer config and practice mode, and the admin Worker separately with wrangler dev --local --port 18772 -c admin/wrangler.jsonc. Supply the local test password on standard input to node test/mining.cjs http://127.0.0.1:18763 http://127.0.0.1:18772 using a fresh local world. The test covers a refund, duplicate decision, reconnect and approval. The separate node signer/admin.cjs preview uses a temporary private Core regtest node and fictional examples only. Neither service needs a Bitcoin private key from the operator.
 
-Each guest username has its own 20,000-unit allowance (0.0002 BTC) per rolling hour across linked characters in Vale and Ridge. A hundred new blocks reach that amount. Other guests have independent allowances. This is a game balance only. The live server rejects withdrawals. Guest names cannot enforce one account per human.
+Each username has its own 20,000-unit allowance (0.0002 BTC) per rolling hour across linked characters in Vale and Ridge. A hundred new blocks reach that amount. Other players have independent allowances. This is a game balance only. The live server rejects withdrawals. Guest names cannot enforce one account per human.
 
 The review simulator counts only approved amounts. Older entries are matched to receipts, with incomplete records conservatively blocking approvals until expiry. The unsigned planner requires a map of spent and reserved amounts keyed by lowercase username. Fees count against the separate daily budget and fee ceiling. No transaction is broadcast.
 
@@ -160,7 +164,7 @@ The game Worker uses the external-wallet-v1 policy with mainnet-read-only RPC ac
 
 In /admin, paste the official public Solana mainnet address under **BitQuest mint** and choose **Check mint**. The server checks finalized mint data and program ownership through Helius. Verify the entire address independently because a valid mint can belong to another token. Within five minutes repeat the address and enter your admin password, then choose **Activate mint for both worlds**. The game checks the mint again and saves it once in its shared SQLite database. This persists across Worker deployments. Changing the active mint requires a separate migration. Connected players must refresh. Activation itself sends no funds.
 
-1. Earned balances start at zero for the mint. Previous credits are ineligible. A player can request 2,000 to 20,000 sats to a lowercase native SegWit P2WPKH address. Holds and recently confirmed payments count toward the rolling 60-minute username allowance across both worlds. Usernames are guest identities. They do not prevent one person from using several accounts.
+1. Earned balances start at zero for the mint. Previous credits are ineligible. A player can request 2,000 to 20,000 sats to a lowercase native SegWit P2WPKH address. Holds and recently confirmed payments count toward the rolling 60-minute username allowance across both worlds. One person can still use several accounts.
 2. Helius checks the player's finalized token balance against 1,000,000 whole tokens. An admin can decline and release the hold or reserve one confirmed ordinary vault output using its transaction ID and output index. Exclude collectibles. PublicNode checks the output and estimates the fee. A prepared payment returns at least 500 sats change to the vault and has a maximum 500 sat fee.
 3. Only after funding and eligibility checks does the game show a unique memo and an exact 10,000–19,999 lamport nonrefundable transfer. This is a direct payment to the configured receiver, not escrow. The player needs a wallet with memo support. The game verifies the finalized Solana signature, signer, transfer, memo, receiver, amount and token holdings. Do not pay twice. There is no automated refund for SOL.
 4. Approve the verified request to prepare a partially signed Bitcoin transaction (PSBT). Choose one signing method. Download the PSBT for a compatible wallet or use native Bitcoin Send in MetaMask. The Bitcoin URI opens the system handler, which may be a different wallet. It conveys the amount and destination only. Compare the funding outpoint, recipient, amount, fee and change on the wallet device. If these cannot be checked, use a wallet with PSBT support. Never use an Ethereum signature or wrapped BTC.

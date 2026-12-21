@@ -35,7 +35,23 @@ article.bag .mainPack{flex:0 0 calc(9 * var(--sz) + 32px)}article.bag .book p{ma
 #joinGame input{display:block;width:100%;padding:13px;margin:10px 0;color:white}
 #joinGame button{background:#ffc95f;color:#162434;text-align:center;padding:13px}
 #joinGame a{display:block;color:#a4e8db;text-align:center;margin-top:18px;font-size:14px}#nameError{color:#ffab88}
+#start:not([hidden]){overflow:auto;background:linear-gradient(#04102673,#041026c9),url('/frontier.webp') center/cover;padding:18px}
+#joinGame{width:min(418px,100%);padding:clamp(18px,4vw,32px);background:#122333f7;box-shadow:0 8px #091423;border-color:#496677}
+#joinGame h1{font-size:34px;margin-bottom:16px}#joinGame input{margin:7px 0 15px;font:16px system-ui;user-select:text}
+#joinGame input:focus{outline:2px solid #ffcc6a}#joinGame .tabs{display:flex;gap:6px;margin-bottom:20px}
+#joinGame .tabs button{flex:1;color:#cfdeea;background:#233b50;border-bottom:3px solid #304a61;text-align:center;padding:11px 2px}
+#joinGame .tabs [aria-pressed=true]{color:#ffd278;border-color:#ffd278}
+#joinGame #submitAuth{width:100%;font:bold 17px monospace;border-bottom:4px solid #af6b14}
+#joinGame button:disabled{opacity:.7}#joinGame p{font:14px/1.45 system-ui}#nameError:empty{display:none}
 </style>
 <canvas id="view"></canvas><canvas id="hud"></canvas><div id="fail" role="status"></div><div id="veil"><article><small>BITQUEST &nbsp; / &nbsp; <span id="mode">GAME WALLET</span></small><h1 id="title"></h1><section id="content"></section><div id="status"></div><button id="close">Return to valley</button></article></div>
-<div id="start" hidden><form id="joinGame"><small>MULTIPLAYER</small><h1>BITQUEST</h1><label for="username">Choose a username</label><input id="username" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="nameError" role="alert"></p><button>Play →</button><a href="/docs" target="_blank" rel="noopener">Mining &amp; rewards guide ↗</a></form></div>
+<div id="start" hidden><form id="joinGame" method="post">
+<small>MULTIPLAYER</small><h1>BITQUEST</h1>
+<div class="tabs"><button id="login" type="button" aria-pressed="true">Log in</button><button id="register" type="button" aria-pressed="false">Create account</button></div>
+<label for="username">Username</label><input id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false">
+<label for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required minlength="6">
+<p id="authHelp"></p>
+<p id="nameError" role="alert"></p>
+<button id="submitAuth" type="submit">Log in →</button>
+<a href="/docs" target="_blank" rel="noopener">Mining &amp; rewards guide ↗</a></form></div>
 <script src="mining.js"></script><script src="terrain.js"></script><script src="render.js"></script><script src="wallet.js"></script><script src="pack.js"></script><script src="panels.js"></script><script src="movement.js"></script><script src="motion.js"></script><script src="client.js"></script></html>

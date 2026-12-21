@@ -4,26 +4,43 @@ const ores={1:'Turf',2:'Soil',3:'Stone',4:'Bedrock',5:'Cedar',7:'Amber',10:'Boar
 let using=false,lastForward=-Infinity,doubleRun=false,drops=[],camera=0,hideHUD=false,debugView=false
 let ready=false,connected=false,loading=false,active=false,held=false,menu='',keys={},msg='',msgEnd=0,clock=0,swing=-5,hurt=-10
 let p,inv,peers=[],foes=[],claims={},crops={},coins=0,pool=0,stats,slot=0,target,upgrade=false
-const key='bitquest-'+room
+const key='bitquest-session-v1'
 let socket,sessionToken='',leaving=false,retryTimer,attempts=0,stableTimer
 const send=data=>{if(socket?.readyState===1)socket.send(JSON.stringify(data))}
-function savedProfile(){
- let resume='',local=[],link=''
- try{
-  resume=sessionStorage.getItem(key)||''
-  link=sessionStorage.getItem('bitquest-'+(room==='Vale'?'Ridge':'Vale'))||''
-  const tokens=JSON.parse(localStorage.getItem(key)||'[]')
-  if(Array.isArray(tokens))local=tokens.filter(t=>typeof t==='string').slice(-8)
- }catch{}
- return {resume,local,link}
+function legacyKeys(){
+ const tokens=new Set()
+ for(const name of ['bitquest-Vale','bitquest-Ridge']){
+  try{
+   tokens.add(sessionStorage.getItem(name))
+   const saved=JSON.parse(localStorage.getItem(name)||'[]')
+   if(Array.isArray(saved))for(const token of saved.slice(-8))tokens.add(token)
+  }catch{}
+ }
+ return [...tokens].filter(t=>typeof t==='string'&&[48,72].includes(t.length))
+}
+function remember(token){
+ sessionToken=token
+ try{if(token)sessionStorage.setItem(key,token);else sessionStorage.removeItem(key)}catch{}
+}
+let authMode='login'
+function selectMode(mode){
+ authMode=mode
+ const create=mode==='register'
+ for(const id of ['register','login'])$(id).setAttribute('aria-pressed',String(id===mode))
+ $('password').autocomplete=create?'new-password':'current-password'
+ $('password').value=''
+ $('submitAuth').textContent=create?'Create account →':'Log in →'
+ $('nameError').textContent=''
+ $('authHelp').textContent=create?'Use at least 6 characters for each. Any character mix works. Save your password. There is no password reset.'+
+ (legacyKeys().length?' To keep a guest save, enter its original name and a new password.':''):
+ (legacyKeys().length?'Returning guest? Choose Create account here once to keep your character.':'Use the same account on any device.')
 }
 function promptName(error=''){
  $('start').hidden=false;$('nameError').textContent=error;$('username').focus()
+ for(const id of ['submitAuth','login','register'])$(id).disabled=false
 }
-function joinGame(username){
- // A reconnect must never fall back to a different guest on a shared browser.
- const profile=sessionToken?{resume:sessionToken}:savedProfile()
- send({kind:'join',stream:1,world:room,...profile,username})
+function joinGame(credentials){
+ send({kind:'join',stream:1,world:room,...(sessionToken?{resume:sessionToken}:credentials)})
 }
 function banner(text){
  const el=$('fail')
@@ -41,6 +58,10 @@ function disconnected(code,reason){
  menu='';carry.hidden=true;dragging=null;bench=false;overCell=-1;bagQueue=[];bagBusy=false
  pendingOrder=rewardWaiting=false;proof=null;walletInfo=null
  lastPacket='';localInput={};motionLog=[];peerTracks.clear();foeTracks.clear()
+ if(['Signed out','Signed in elsewhere','Session expired'].includes(reason)){
+  remember('')
+  if(reason==='Signed out')return location.reload()
+ }
  if(reason==='Game paused by admin')return banner('Game paused by admin · Click to retry after it resumes.')
  if(sessionToken&&[1001,1005,1006,1011,1012,1013,4000].includes(code)&&attempts<4){
   banner('Reconnecting to '+room+'… '+(attempts+1)+'/4')
@@ -49,7 +70,7 @@ function disconnected(code,reason){
  }
  banner((reason||'Server disconnected')+' · Click to reconnect.')
 }
-function connect(username){
+function connect(credentials){
  if(leaving)return
  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play')
  const deadline=setTimeout(()=>{
@@ -58,7 +79,7 @@ function connect(username){
   ws.close()
   disconnected(4000,'Connection timed out')
  },12000)
- ws.onopen=()=>joinGame(username)
+ ws.onopen=()=>{joinGame(credentials);credentials=null}
  ws.onclose=e=>{
   clearTimeout(deadline)
   if(ws===socket&&!leaving)disconnected(e.code,e.reason)
@@ -69,19 +90,28 @@ function connect(username){
   receive(e)
  }
 }
+$('login').onclick=()=>selectMode('login')
+$('register').onclick=()=>selectMode('register')
 $('joinGame').onsubmit=e=>{
  e.preventDefault()
- const username=$('username').value.trim()
- if(socket?.readyState===1)joinGame(username)
- else if(!socket||socket.readyState===3)connect(username)
+ if($('submitAuth').disabled)return
+ const credentials={username:$('username').value,password:$('password').value,action:authMode}
+ if(authMode==='register')credentials.legacy=legacyKeys()
+ if([...credentials.password].length<6)return promptName('Use at least 6 characters for your password.')
+ for(const id of ['submitAuth','login','register'])$(id).disabled=true
+ $('nameError').textContent=''
+ $('password').value=''
+ if(socket?.readyState===1)joinGame(credentials)
+ else connect(credentials)
 }
 window.addEventListener('pagehide',()=>{
  leaving=true;clearTimeout(retryTimer);clearTimeout(stableTimer)
  socket?.close(1000,'Leaving world')
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-const profile=savedProfile()
-if(profile.resume||profile.local.length||profile.link)connect()
+selectMode('login')
+try{sessionToken=sessionStorage.getItem(key)||''}catch{}
+if(sessionToken)connect()
 else promptName()
 function receive(e){
  const s=JSON.parse(e.data)
@@ -97,7 +127,8 @@ function receive(e){
  }
  if(s.kind==='holdings'){if(menu==='wallet')$('status').textContent=s.text;return}
  if(s.kind==='name'){
-  if(sessionToken)return socket.close(4000,'Session unavailable')
+  if(sessionToken){remember('');if(ready)return location.reload()}
+  $('fail').textContent=''
   return promptName(s.error)
  }
  if(['proof','rewardError','rewardDone'].includes(s.kind)){
@@ -115,13 +146,12 @@ function receive(e){
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
  if(sessionToken&&sessionToken!==s.token)return socket.close(4001,'Session changed')
- sessionToken=s.token
+ remember(s.token)
  stableTimer=setTimeout(()=>{attempts=0},15000)
  $('fail').textContent=''
  if(ready){ready=false;cameraBody=null;hasSample=false}
  $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;paymentsActive=s.payouts===true;rewardMint=s.mint;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
  $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':paymentsActive?'MINING REWARDS':mainnetView()?'GAME BALANCE · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
- try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
  return
  }
  if(s.kind==='result'){
@@ -249,6 +279,7 @@ function show(kind,feedback=''){
  button('Controls','H',()=>show('help'))
  button('Mining & rewards guide','↗',()=>window.open('/docs','_blank','noopener'))
  button('Shared worlds','M',()=>show('world'))
+ button('Log out','↗',()=>{remember('');send({kind:'logout'})})
  }else if(kind==='bag'){
  inventoryPanel(con)
  }else if(kind==='chat'){
@@ -269,7 +300,7 @@ function show(kind,feedback=''){
  walletPanel({add,text,tags})
  if(privateNode&&!walletInfo&&!pendingOrder&&!feedback)order('info')
  }else if(kind==='world'){
- text('You are '+p.username+' · P'+p.id+' in '+room+'. '+(privateNode?'Private regtest. Open a second tab on this Mac to trade.':'Share this world with friends. Keep browser data to retain your guest.'))
+ text('You are '+p.username+' · P'+p.id+' in '+room+'. '+(privateNode?'Private regtest. Open a second tab on this Mac to trade.':'Share this world with friends. Log in on another device to continue.'))
  tags(peers.map(b=>b.username+' · P'+b.id+' · '+floor(b.x)+', '+floor(b.z)))
  if(privateNode)button('Open second player','↗',()=>window.open(location.origin,'_blank','noopener'))
  else {

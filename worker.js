@@ -4,7 +4,7 @@ import {bitcoinHeight,bitcoinStatus,testReceipt} from './bitcoin.js'
 import {mode,challenge,authorize,demoAddress,mainnetRead,inspectMainnetMint} from './rewards.js'
 import {HOURLY_SATS,allowance} from './limits.js'
 import {hold,decide} from './review.js'
-import {chooseName} from './identity.js'
+import {Accounts} from './accounts.js'
 import {chat,inventory} from './messages.js'
 import {execute} from './economy.js'
 import {DurableObject} from 'cloudflare:workers'
@@ -23,11 +23,11 @@ export default {
 function send(ws,msg){
  try{if(ws.readyState===1)ws.send(JSON.stringify(msg))}catch{try{ws.close(1011,'Reconnect')}catch{}}
 }
-const guestKey=()=>crypto.randomUUID()+crypto.randomUUID()
 export class BitQuest extends DurableObject {
  constructor(ctx,env){
   super(ctx,env)
   this.sql=ctx.storage.sql
+  this.accounts=new Accounts(this.sql)
   this.sql.exec('CREATE TABLE IF NOT EXISTS token_config (id INTEGER PRIMARY KEY CHECK(id=1), mint TEXT NOT NULL)')
   const saved=this.sql.exec('SELECT mint FROM token_config WHERE id=1').toArray()[0]
   this.settings={...env,BITQUEST_MAINNET_MINT:saved?.mint||env.BITQUEST_MAINNET_MINT}
@@ -65,7 +65,7 @@ export class BitQuest extends DurableObject {
   if(value)for(const c of [...this.sockets.values()])this.drop(c,'Game paused by admin')
   return true
  }
- fetch(){
+ fetch(req){
   if(this.paused){
    const [client,ws]=Object.values(new WebSocketPair())
    ws.accept();ws.close(1000,'Game paused by admin')
@@ -75,7 +75,7 @@ export class BitQuest extends DurableObject {
   const [client,ws]=Object.values(new WebSocketPair())
   ws.accept()
   const now=Date.now()
-  const c={ws,last:now,window:now,remaining:48}
+  const c={ws,ip:req.headers.get("CF-Connecting-IP")||"unknown",last:now,window:now,remaining:48}
   this.sockets.set(ws,c)
   ws.addEventListener('message',e=>{try{this.message(c,e.data)}catch(err){console.error('protocol',err.message);this.drop(c,'Please reconnect')}})
   ws.addEventListener('close',()=>this.drop(c))
@@ -96,25 +96,26 @@ export class BitQuest extends DurableObject {
  }
  join(c,m){
   if(m.kind!=='join'||!['Vale','Ridge'].includes(m.world))return this.drop(c,'Choose Vale or Ridge')
+  if(c.authenticating)return
+  c.authenticating=true
+  const worlds=[this.room('Vale'),this.room('Ridge')]
+  const live=()=>!this.paused&&this.sockets.has(c.ws)&&c.ws.readyState===1
+  this.accounts.authorize(m,worlds,c.ip,live,account=>this.enter(c,m,account))
+   .then(result=>{if(result?.error&&live())send(c.ws,{kind:'name',error:result.error})})
+   .catch(()=>this.drop(c,'Sign-in unavailable. Please retry.'))
+   .finally(()=>{c.authenticating=false})
+ }
+ enter(c,m,{username,token,expires,id}){
   const w=this.room(m.world),s=w.state
-  if(w.clients.size>=8)return this.drop(c,'World full. Choose another world')
-  const candidates=[m.resume,...(Array.isArray(m.local)?m.local.slice(0,8):[])]
-  let token=candidates.find(t=>typeof t==='string'&&t.length===72&&Object.hasOwn(s.visitors,t)&&!w.active.has(s.visitors[t]))
-  const other=this.room(m.world==='Vale'?'Ridge':'Vale').state
-  const linked=typeof m.link==='string'&&Object.hasOwn(other.visitors,m.link)?other.players[other.visitors[m.link]]:null
-  const existing=token?s.players[s.visitors[token]]:null
-  const chosen=chooseName(existing||linked,m.username,[...Object.values(s.players),...Object.values(other.players)])
-  if(!chosen.username||(!existing&&Object.values(s.players).some(x=>x.username===chosen.username))){
-   c.last=Date.now()
-   return send(c.ws,{kind:'name',error:chosen.error??'That name is already in use here.'})
+  for(const peer of this.sockets.values()){
+   if(peer.p?.username===username&&(peer.token!==token||peer.w===w))
+    this.drop(peer,'Signed in elsewhere')
   }
-  const isNew=!token
-  if(!token){
-   if(s.next>120)return this.drop(c,'Guest limit reached')
-   token=guestKey();s.visitors[token]=s.next++
-  }
-  const id=s.visitors[token],p=w.join(id)
-  p.username=chosen.username
+  const isNew=id===undefined
+  if(isNew)id=s.next++
+  const p=w.join(id)
+  p.username=username
+  c.token=token;c.expires=expires
   if(isNew&&w.clients.size){
    const offset=[-1,1,-2,2,-3,3,-4].find(x=>!w.map.collide(x+.5,5,14.5)&&w.map.solid(x,4,14)&&![...w.active.values()].some(({p:b})=>Math.hypot(x+.5-b.x,14.5-b.z)<.85))
    if(offset!==undefined)p.x+=offset
@@ -215,13 +216,19 @@ export class BitQuest extends DurableObject {
  }
  message(c,data){
   if(this.paused||!this.sockets.has(c.ws))return
-  if(typeof data!=='string'||data.length>2048)return this.drop(c,'Message rejected')
+  if(typeof data!=='string'||data.length>(c.w?2048:4096))return this.drop(c,'Message rejected')
   const now=Date.now()
   if(now-c.window>=1000){c.remaining=48;c.window=now}
   if(--c.remaining<0)return this.drop(c,'Slow down')
   const m=JSON.parse(data)
   if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
   if(!c.w)return this.join(c,m)
+  if(m.kind==='logout'){
+   this.accounts.logout(c.token)
+   for(const peer of this.sockets.values())if(peer.token===c.token)this.drop(peer,'Signed out')
+   return
+  }
+  if(now>=c.expires)return this.drop(c,'Session expired')
   const {p,w,slot}=c
   if(this.readOnly&&(['requestReward','checkReward'].includes(m.kind)||(m.kind==='economy'&&['deposit','withdraw'].includes(m.action))))
    return send(c.ws,{kind:m.kind==='economy'?'result':'rewardError',text:'Mainnet transfers locked. No payment required.'})
@@ -290,6 +297,7 @@ export class BitQuest extends DurableObject {
   this.frame++
   const now=Date.now()
   for(const c of this.sockets.values()){
+   if(now>=c.expires){this.drop(c,'Session expired');continue}
    if(now-c.last>(c.w?900000:180000)||c.ws.readyState!==1){this.drop(c,'Idle session ended');continue}
    if(c.w&&now-c.lastInput>700)c.slot.input={}
   }

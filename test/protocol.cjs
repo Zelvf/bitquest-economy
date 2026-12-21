@@ -4,7 +4,7 @@ const wait=n=>new Promise(r=>setTimeout(r,n))
 async function until(fn){for(let i=0;i<200;i++){if(fn())return;await wait(60)}throw Error('Timed out')}
 async function join(world){
  const socket=new WS(url,{origin})
- socket.on('open',()=>socket.send(JSON.stringify({kind:'join',world,username:'Tester'+crypto.randomUUID().slice(0,7)})))
+ socket.on('open',()=>socket.send(JSON.stringify({kind:'join',action:'register',password:crypto.randomUUID(),world,username:'Tester'+crypto.randomUUID().slice(0,7)})))
  socket.on('message',raw=>{const m=JSON.parse(raw);socket[m.kind]=m})
  await until(()=>socket.state);return socket
 }
