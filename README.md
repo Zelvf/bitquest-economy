@@ -1,27 +1,31 @@
-# BitQuest · Test economy
+# BitQuest
 
 [Play Vale](https://bitquest-economy.opensa.workers.dev/) · [Play Ridge](https://bitquest-economy.opensa.workers.dev/?world=Ridge)
 
-A browser voxel game with two separate test environments. All balances are valueless. There is no mainnet connection, Lightning service, cash redemption or real-fund wallet support.
+The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game points. A mint alone cannot enable payouts.
 
-| | Public simulator | Private regtest |
+## Global pause
+
+On the authenticated admin page choose **Pause game** to save and disconnect both worlds. The pause persists across restarts. Choose **Resume game** and refresh the player page to reconnect. Earlier simulated withdrawals can only be rejected to return points. No game funds can be transferred to Bitcoin.
+
+| | Public game | Private regtest |
 |---|---|---|
 | Host | Cloudflare Worker and SQLite Durable Object | Node.js and Bitcoin Core on localhost |
-| Deposits and withdrawals | Simulated ledger transfers | Bitcoin Core transactions with one mined confirmation |
-| Wallet | 100,000 simulated sats per guest | Separate linked regtest wallet funded with 100,000 test sats |
+| Deposits and withdrawals | Locked | Bitcoin Core transactions with one mined confirmation |
+| Wallet | Nonredeemable credits | Separate linked regtest wallet funded with 100,000 test sats |
 | Play | Two independent public worlds | One private world on this computer |
 
 ## Start playing
 
 Choose a unique name using 3–16 letters, numbers or underscores, starting with a letter. Names are case-insensitive. Returning players can name their old character without losing its inventory. Your browser holds a session credential. Only the server can credit rewards or enforce uniqueness. There is no password recovery. Keep your site data private.
 
-Find an orange ₿ block near camp or underground and break it with the sunpick. Each natural block credits 50 **test sats** once, from a separate pool of 50,000 per world. This is a game reward, never Bitcoin proof of work. The mined balance is separate from shop credits, trades, and the practice wallet. It cannot be topped up by a deposit.
+Find an orange ₿ block near camp or underground and break it with the sunpick. Each natural block credits 50 **mining points** once, from a separate pool of 50,000 per world. This is a game reward, never Bitcoin proof of work. The mined balance is separate from shop credits, trades, and the practice wallet. It cannot be topped up by a deposit.
 
-Press **V → Withdraw mined test sats**, or use the Escape menu. The public simulator provides an example regtest address and a simulated token holder. It never broadcasts Bitcoin or collects SOL. Review and confirm the simulation. In the private lab, mine at least 500 test sats, enter a regtest bcrt1q address and confirm. Bitcoin Core sends a transaction from an isolated mining wallet and mines one block. Check the receipt in History. The original Transfer tab moves only game credits and linked test funds.
+In a private practice build only, press **V → Withdraw mined test sats**, or use the Escape menu. The public simulator provides an example regtest address and a simulated token holder. It never broadcasts Bitcoin or collects SOL. Review and confirm the simulation. In the private lab, mine at least 500 test sats, enter a regtest bcrt1q address and confirm. Bitcoin Core sends a transaction from an isolated mining wallet and mines one block. Check the receipt in History. The original Transfer tab moves only game credits and linked test funds.
 
 ## Token verification settings
 
-Default public mode is **practice**. No RPC or mint is needed. Practice always uses a fictional eligible holder. Nothing from this build may be redeemed for real assets.
+The public setting is **mainnet-read-only**. The following instructions describe the isolated practice environment. No RPC or mint is needed. Practice always uses a fictional eligible holder. Nothing from this build may be redeemed for real assets.
 
 For a separate devnet test deployment, edit the vars section in wrangler.jsonc. For the local server use the corresponding environment variables.
 
@@ -75,7 +79,7 @@ Arrange four cedar boards in the 2×2 grid or choose Workbench in the recipe boo
 
 ## Hosting the public simulator
 
-The live game uses Cloudflare Workers static assets, a WebSocket endpoint and a SQLite-backed Durable Object. Cloudflare runs both public worlds independently of your computer. For your own copy, use Node 24 and npm ci, choose a unique Worker name in wrangler.jsonc, sign in with npx wrangler login, and deploy the private signer before the game as described below. Keep the existing Worker name, binding, migration and object ID when updating a world you already host. Check account limits before publishing. A Git push alone does not deploy this project.
+The live game uses Cloudflare Workers static assets, a WebSocket endpoint and a SQLite-backed Durable Object. Cloudflare runs both public worlds independently of your computer. For your own copy, use Node 24 and npm ci, choose a unique Worker name in wrangler.jsonc, sign in with npx wrangler login, and deploy the game before the admin Worker. Keep the existing Worker name, binding, migration and object ID when updating a world you already host. Check account limits before publishing. A Git push alone does not deploy this project.
 
 The public simulator uses PublicNode for a read-only block height check. Running the private regtest lab without a personal computer requires an always-on machine for Node and Core. Keep the lab private and use a secure remote connection or SSH forwarding to the loopback web port. Never publish wallet data or expose the RPC listener.
 
@@ -105,7 +109,7 @@ node test/browser.cjs
 The tests use disposable private nodes and directories. Browser tests use locally installed Chrome. For the simulator run the following in separate terminals, starting the Worker first.
 
 ```sh
-npx wrangler dev --local --port 18763 -c wrangler.jsonc -c signer/wrangler.jsonc
+npx wrangler dev --local --port 18763 -c wrangler.jsonc --var REWARD_MODE:practice
 ```
 
 ```sh
@@ -128,29 +132,14 @@ The public deployment uses worker.js, rules.js, identity.js, rewards.js, message
 
 Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Set BITQUEST_MAINNET_MINT in wrangler.jsonc to the public BitQuest SPL mint on Solana mainnet. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. When both mainnet settings are present, the wallet offers an optional read-only check of the 1,000,000 token threshold. It does not prove ownership, request a payment or enable Bitcoin withdrawals.
 
-## PublicNode and the private test signer
+## Mainnet status
 
-Press V and choose **Check Bitcoin network & test signer**. The game reads Bitcoin mainnet height from [PublicNode](https://bitcoin.publicnode.com/) with a fixed getblockchaininfo query. It sends no player addresses, wallet keys or transactions to the RPC. An independent test checks signing, and results are cached for one minute. PublicNode is an external dependency and its status does not determine balances or authorize payments.
+Press V and choose **Check Bitcoin mainnet**. The game sends only a fixed getblockchaininfo query to [PublicNode](https://bitcoin.publicnode.com/). The public Worker has no signer binding. The separate private signer uses disposable regtest fixtures exclusively. For local pause checks start the default game and admin Workers on loopback ports 18771 and 18772 respectively, then run node test/control.cjs with the local admin password on standard input.
 
-The game calls a separate Cloudflare Durable Object through the TEST_SIGNER binding. The signer has no public routes, Workers subdomain or preview URLs. It accepts a regtest destination and a bounded integer amount. It creates a fresh disposable key and a fictional input, signs and verifies a Bitcoin-format transaction and returns only a test reference. It has no funded key, no broadcast method and no ability to spend a player's money. A signature test does not check network fees or dust policy. No real funds can be claimed. The private local Bitcoin Core lab remains independent.
-
-To host your own copy, choose distinct names in both Wrangler configs and update the script_name reference in the game config. Deploy in this order from the project root.
-
-```sh
-npx wrangler deploy --config signer/wrangler.jsonc
-npx wrangler deploy --config wrangler.jsonc
-```
-
-Use both configs for local Worker development. Run node test/network.cjs http://127.0.0.1:18763 against the running game to test the browser network panel. The npm test suite also checks a separate spend against an isolated regtest node using testmempoolaccept without broadcasting the signed spend. The isolated node and disposable test directory are shut down and removed after the test. Keep all private keys out of this project.
-
-## Player withdrawal review on Cloudflare
-
-In the game, press V, choose Withdraw mined test sats, review the amount and submit for admin review. Each player can have one open request per world. The game stores the reservation and balance together. The History tab records the hold and decision. Returning credits under Transfer is a separate simulation.
-
-The admin Worker uses a private GAME binding to the same Durable Object as both worlds. Open /admin on that Worker, sign in and refresh the queue. Approval verifies a disposable signature and consumes the reservation. Rejection restores the test sats. If signing fails the request stays pending. The dashboard shows the latest 50 decisions per world. Only test addresses are accepted. There is no translation from simulated balances or holder proofs to mainnet claims.
+## Admin deployment
 
 Deploy the game before admin/wrangler.jsonc. Set ADMIN_CHECK only on the admin Worker as a Cloudflare secret. Missing configuration locks the page. The verifier format is a random 24-byte hex salt, a period and base64 PBKDF2-SHA256 of the password using the hex string as UTF-8 salt, 100000 iterations and 32 output bytes. Use a unique high-entropy password. Sign-in replaces the previous session and the session expires after 30 minutes. Keep local admin/.dev.vars out of Git.
 
-For a local integration test start the game and signer together as above, and the admin Worker separately with wrangler dev --local --port 18772 -c admin/wrangler.jsonc. Supply the local test password on standard input to node test/mining.cjs http://127.0.0.1:18763 http://127.0.0.1:18772 using a fresh local world. The test covers a refund, duplicate decision, reconnect and approval. The separate node signer/admin.cjs preview uses a temporary private Core regtest node and fictional examples only. Neither service needs a Bitcoin private key from the operator.
+For an isolated practice integration test add the TEST_SIGNER binding for class TestSigner in bitquest-test-signer to a temporary game config and run it with the signer config and practice mode, and the admin Worker separately with wrangler dev --local --port 18772 -c admin/wrangler.jsonc. Supply the local test password on standard input to node test/mining.cjs http://127.0.0.1:18763 http://127.0.0.1:18772 using a fresh local world. The test covers a refund, duplicate decision, reconnect and approval. The separate node signer/admin.cjs preview uses a temporary private Core regtest node and fictional examples only. Neither service needs a Bitcoin private key from the operator.
 
 The simulator permits a combined 20,000 test sats (0.0002 BTC equivalent) of approvals per rolling 60 minutes across Vale and Ridge. Each approval releases its share exactly one hour later. Pending requests reserve player balances only. Rejections restore those balances. The allowance is independent of the exchange rate. On migration, if the previous 50-entry log could omit recent approvals, the queue conservatively waits for that gap to expire. The offline unsigned batch planner requires the caller to supply prior hourly spend including outstanding commitments and counts the proposed network fee against the cap. It has no production ledger or broadcasting capability.

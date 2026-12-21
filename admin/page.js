@@ -12,14 +12,18 @@ export function page(rows,error='',budget){
  code{display:block;overflow-wrap:anywhere;color:#c0d6cb;margin:6px 0 16px}small,p{color:#b6c8be}h1{letter-spacing:-1px;margin:32px 0 4px}h2,p{margin:0 0 8px}strong{color:#ffca64}
  button,input{padding:13px 16px;font:bold 16px system-ui;border:0;border-radius:7px}input{display:block;width:100%;margin:10px 0 18px;background:#101917;border:1px solid #698778;color:white}
  button{cursor:pointer;background:#ffca64;color:#182421}.quiet{color:#e4ece6;background:#34473f}footer{justify-content:start}
- </style><main><header><b>▦ BITQUEST</b><em>TEST ONLY</em>${rows?form('logout','Sign out','quiet'):''}</header>
- <h1>Payout review</h1><p>Player requests · Simulated rewards only. No BTC is sent.</p>
- ${budget?`<article><strong>${budget.remaining.toLocaleString('en-US')} of ${budget.limit.toLocaleString('en-US')} test sats available</strong><br><small>Shared across both worlds · Rolling 60 minutes</small></article>`:''}
+ </style><main><header><b>▦ BITQUEST</b><em>ADMIN</em>${rows?form('logout','Sign out','quiet'):''}</header>
+ <h1>Game control</h1>
+ ${budget?`<article><section><h2>${budget.paused?'Paused':'Running'}</h2>${form((budget.paused?'resume/':'pause/')+budget.revision,budget.paused?'Resume game':'Pause game')}</section>
+ <small>Vale and Ridge · Pausing saves both worlds and disconnects everyone. Players can refresh after you resume.</small></article>`:''}
+ <h2>Player requests</h2>
+ ${budget?.readOnly?`<p>Bitcoin mainnet · Read only. Transfers locked. BitQuest mint ${budget.mint?'configured':'pending'}.</p><p>Shared hourly cap · 20,000 sats (0.0002 BTC)</p><small>Earlier simulation requests can only be rejected and refunded as game points.</small>`:''}
+ ${budget&&!budget.readOnly?`<article><strong>${budget.remaining.toLocaleString('en-US')} of ${budget.limit.toLocaleString('en-US')} test sats available</strong><br><small>Shared across both worlds · Rolling 60 minutes</small></article>`:''}
  ${rows?'<section><h2>'+rows.filter(r=>r.state==='Pending').length+' pending</h2><a style="color:#ffca64" href="/admin">Refresh queue</a></section>'+rows.map(r=>`<article><section><h2>${escape(r.name)} · ${escape(r.world)}</h2><strong>${r.amount.toLocaleString('en-US')} test sats</strong></section>
  <small>${new Date(r.at).toISOString()} · ${escape(r.method)}<br>Regtest destination</small><code>${escape(r.dest)}</code>
- ${r.state==='Pending'?'<footer>'+(budget&&r.amount>budget.remaining?'<small>Waiting for hourly allowance</small>':form('approve/'+r.id,'Approve & sign test'))+form('reject/'+r.id,'Reject','quiet')+'</footer>':'<em>'+r.state+'</em>'}
+ ${r.state==='Pending'?budget?.paused?'<small>Paused</small>':'<footer>'+(budget?.readOnly?'':budget&&r.amount>budget.remaining?'<small>Waiting for hourly allowance</small>':form('approve/'+r.id,'Approve & sign test'))+form('reject/'+r.id,'Reject','quiet')+'</footer>':'<em>'+r.state+'</em>'}
  ${r.ref?'<p>Test signature verified · Simulation reference</p><code>'+r.ref+'</code>':''}</article>`).join('')+
- '<p>Approval uses reserved test sats and a disposable test key. Rejection releases the reservation. Showing the latest 50 decisions per world.</p>':
+ (budget?.readOnly?'':'<p>Approval uses reserved test sats and a disposable test key. Rejection releases the reservation. Showing the latest 50 decisions per world.</p>'):
  `<article><form action="/login" method="post"><label>Admin password<input type="password" name="password" autocomplete="current-password" required maxlength="96"></label><p role="alert">${error}</p><button>Sign in</button></form></article>`}
  </main></html>`
 }

@@ -10,6 +10,7 @@ function order(action,fields={}){
   document.querySelectorAll('#content .submit').forEach(el=>el.disabled=true)
  }
 }
+function mainnetView(){return rewardMode==='mainnet-read-only'}
 function walletPanel({add,text,tags}){
  const con=$('content')
  const el=(parent,tag,value,cls='')=>{
@@ -22,6 +23,7 @@ function walletPanel({add,text,tags}){
  function go(tab){walletTab=tab;show('wallet')}
  const top=add('div','');top.className='balances'
  for(const [title,value] of [['P'+p.id+' · Game',coins],[privateNode?'Test wallet':'Simulator',privateNode?walletInfo?.outside:p.outside??100000],['Reward pool',pool]]){
+  if(mainnetView()&&title==='Simulator')continue
   let box=el(top,'div','');el(box,'span',title);el(box,'strong',value==null?'…':value.toLocaleString('en-US')).id=title==='Reward pool'?'poolTotal':title.includes('Game')?'gameTotal':'otherTotal'
  }
  const nav=add('div','');nav.className='nav'
@@ -37,7 +39,7 @@ function walletPanel({add,text,tags}){
   return ()=>sel.value
  }
  function history(n){
-  if(!p.entries.length)text('No activity yet. Deposit test sats or earn a bounty in the valley.')
+  if(!p.entries.length)text('No activity yet. Earn a bounty in the valley.')
   for(const row of p.entries.slice(0,n)){
    const box=add('div','');box.className='entry'
    el(box,'b',(row.delta>0?'+':'')+row.delta)
@@ -51,21 +53,28 @@ function walletPanel({add,text,tags}){
    }
   }
  }
- if(p.pendingReward)text('Pending admin review · '+p.pendingReward.amount+' test sats reserved. Rejection returns them to your mined balance.')
+ if(p.pendingReward&&mainnetView())text('Earlier simulation · '+p.pendingReward.amount+' points reserved. No BTC is owed.')
+ else if(p.pendingReward)text('Pending admin review · '+p.pendingReward.amount+' test sats reserved. Rejection returns them to your mined balance.')
  if(walletTab==='Withdraw'){
   payoutPanel({add,text,button,con,go})
  }else if(walletTab==='Overview'){
+  if(mainnetView()){
+   add('h3',p.mined+' mining points · '+p.blocksMined+' blocks')
+   text('Bitcoin ore earns 50 game points per block. Points and credits have no cash value.')
+   button(con,'Bitcoin withdrawal status',()=>go('Withdraw'),'tab')
+  }else{
   add('h3','₿  '+p.mined+' mined test sats · '+p.blocksMined+' blocks')
   text('Break orange ₿ blocks with your sunpick for 50 test sats each. Game credits cannot be withdrawn as Bitcoin.')
   button(con,'Withdraw mined test sats',()=>go('Withdraw'),'tab')
+  }
   const collected=p.questDay===Math.floor(Date.now()/86400000)
   const earned=stats.slain+stats.sold+stats.harvest>(p.lastGoal||0)
-  text('Earn 6–14 sats per monster. Sell amber or grain at the striped stall. A defeat, sale or harvest unlocks the daily bonus.')
+  text('Earn 6–14 credits per monster. Sell amber or grain at the striped stall. A defeat, sale or harvest unlocks the daily bonus.')
   button(con,collected?'Daily bonus collected':earned?'Collect daily bonus  +20':'Daily bonus  ·  20 sats locked',()=>order('quest'), 'submit',collected||!earned||pool<20)
   button(con,'Move game credits or pay a player  →',()=>go('Transfer'),'tab')
   if(!privateNode){
-   button(con,'Check Bitcoin network & test signer',()=>{
-    $('status').textContent='Checking PublicNode and private test signer…'
+   button(con,mainnetView()?'Check Bitcoin mainnet':'Check Bitcoin network & test signer',()=>{
+    $('status').textContent='Checking Bitcoin network…'
     send({kind:'bitcoin'})
    },'tab')
   }
@@ -76,6 +85,7 @@ function walletPanel({add,text,tags}){
   }
   add('h3','Recent activity');history(3)
  }else if(walletTab==='Transfer'){
+  if(!mainnetView()){
   text(privateNode?'Bitcoin Core regtest only. Leave 1,000 sats in your linked wallet for deposit fees. The vault covers withdrawal fees.':'Simulation only. Move test sats between your simulator balance and the game. No network fees or Bitcoin transactions.')
   if(privateNode&&!walletInfo&&!pendingOrder)button(con,'Reconnect test wallet',()=>order('info'))
   const amount=value('Test sats · minimum 500',5000,500)
@@ -88,6 +98,7 @@ function walletPanel({add,text,tags}){
    el(box,'p','Deposit · use the buttons above only');el(box,'code',walletInfo.deposit)
    el(box,'p','Withdrawal · your linked test wallet');el(box,'code',walletInfo.external)
   }
+  }else text('Send in-game credits only. Bitcoin transfers are locked.')
   add('h3','Player payment')
   const others=peers.filter(x=>x.id!==p.id)
   if(others.length){
@@ -128,6 +139,11 @@ function requestPayout(data){
  send(data)
 }
 function payoutPanel({add,text,button,con,go}){
+ if(mainnetView()){
+  add('h3','Bitcoin withdrawals locked')
+  text('No BTC or SOL transfers are enabled. Do not send funds. Mining points cannot be redeemed for Bitcoin.')
+  return
+ }
  const practice=rewardMode==='practice'
  const dest=privateNode?walletInfo?.external:practiceDestination
  const min=privateNode?500:1

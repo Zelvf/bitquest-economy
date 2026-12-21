@@ -1,4 +1,4 @@
-import {bitcoinStatus,testReceipt} from './bitcoin.js'
+import {bitcoinHeight,bitcoinStatus,testReceipt} from './bitcoin.js'
 import {mode,challenge,authorize,demoAddress,mainnetRead} from './rewards.js'
 import {HOURLY_SATS,allowance} from './limits.js'
 import {hold,decide} from './review.js'
@@ -28,6 +28,11 @@ export class BitQuest extends DurableObject {
   this.settings=env
   this.sql=ctx.storage.sql
   this.sql.exec('CREATE TABLE IF NOT EXISTS worlds (name TEXT PRIMARY KEY, body TEXT NOT NULL)')
+  this.sql.exec('CREATE TABLE IF NOT EXISTS controls (id INTEGER PRIMARY KEY, paused INTEGER, revision INTEGER)')
+  const control=this.sql.exec('SELECT * FROM controls WHERE id=1').toArray()[0]
+  this.paused=!!control?.paused
+  this.revision=control?.revision||0
+  this.readOnly=env.REWARD_MODE==='mainnet-read-only'
   this.worlds=new Map()
   this.sockets=new Map()
   this.timer=null
@@ -47,7 +52,20 @@ export class BitQuest extends DurableObject {
   this.sql.exec('INSERT INTO worlds(name,body) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET body=excluded.body',w.name,JSON.stringify(w.state))
   w.dirty=false
  }
+ setPaused(value,revision){
+  if(typeof value!=='boolean'||revision!==this.revision||value===this.paused)return false
+  if(value)for(const w of this.worlds.values())this.save(w)
+  this.sql.exec('INSERT OR REPLACE INTO controls VALUES(1,?,?)',Number(value),++this.revision)
+  this.paused=value
+  if(value)for(const c of [...this.sockets.values()])this.drop(c,'Game paused by admin')
+  return true
+ }
  fetch(){
+  if(this.paused){
+   const [client,ws]=Object.values(new WebSocketPair())
+   ws.accept();ws.close(1000,'Game paused by admin')
+   return new Response(null,{status:101,webSocket:client})
+  }
   if(this.sockets.size>=24)return new Response('Full',{status:503})
   const [client,ws]=Object.values(new WebSocketPair())
   ws.accept()
@@ -99,7 +117,7 @@ export class BitQuest extends DurableObject {
   Object.assign(c,{w,p,slot:w.active.get(id),lastInput:Date.now()})
   w.clients.set(id,c);w.dirty=true
   this.save(w)
-  send(c.ws,{kind:'welcome',rewardMode:mode(this.settings),balanceCheck:!!(this.settings.BITQUEST_MAINNET_MINT&&this.settings.HELIUS_MAINNET_RPC_URL),demoAddress,username:p.username,id,token,world:m.world})
+  send(c.ws,{kind:'welcome',rewardMode:this.readOnly?"mainnet-read-only":mode(this.settings),balanceCheck:!!(this.settings.BITQUEST_MAINNET_MINT&&this.settings.HELIUS_MAINNET_RPC_URL),demoAddress,username:p.username,id,token,world:m.world})
   this.snapshot(w)
  }
  async checkHoldings(c,m){
@@ -118,7 +136,7 @@ export class BitQuest extends DurableObject {
  }
  // Only available to Workers with a binding to this Durable Object.
  reviewBudget(){
-  return {limit:HOURLY_SATS,remaining:allowance([this.room('Vale').state,this.room('Ridge').state])}
+  return {paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:!!this.settings.BITQUEST_MAINNET_MINT,limit:HOURLY_SATS,remaining:allowance([this.room('Vale').state,this.room('Ridge').state])}
  }
  listReviews(){
   const rows=[]
@@ -130,6 +148,9 @@ export class BitQuest extends DurableObject {
   return rows.sort((a,b)=>Number(b.state==='Pending')-Number(a.state==='Pending')||(b.closed||b.at)-(a.closed||a.at))
  }
  async decideReview(id,action){
+  if(this.paused)return 'paused'
+  if(this.readOnly&&action==='approve')return 'locked'
+  const revision=this.revision
   if(!['approve','reject'].includes(action)||typeof id!=='string')return 'invalid'
   for(const world of ['Vale','Ridge']){
    const w=this.room(world),p=Object.values(w.state.players).find(p=>p.pendingReward?.id===id)
@@ -142,6 +163,7 @@ export class BitQuest extends DurableObject {
     try{receipt=await testReceipt(this.settings,order)}catch{return 'unavailable'}
    }
    // Recheck after the signer call. One synchronous save covers both balance and decision.
+   if(this.paused||this.revision!==revision)return "paused"
    const result=decide(w.state,p,id,action,receipt,worlds)
    if(result!==true)return result==='limit'?'limit':'stale'
    w.dirty=true;this.save(w)
@@ -171,7 +193,7 @@ export class BitQuest extends DurableObject {
   finally{slot.checking=false}
  }
  message(c,data){
-  if(!this.sockets.has(c.ws))return
+  if(this.paused||!this.sockets.has(c.ws))return
   if(typeof data!=='string'||data.length>2048)return this.drop(c,'Message rejected')
   const now=Date.now()
   if(now-c.window>=1000){c.remaining=48;c.window=now}
@@ -180,10 +202,12 @@ export class BitQuest extends DurableObject {
   if(!m||typeof m!=='object')return this.drop(c,'Invalid request')
   if(!c.w)return this.join(c,m)
   const {p,w,slot}=c
+  if(this.readOnly&&(['requestReward','checkReward'].includes(m.kind)||(m.kind==='economy'&&['deposit','withdraw'].includes(m.action))))
+   return send(c.ws,{kind:m.kind==='economy'?'result':'rewardError',text:'Mainnet transfers locked. No payment required.'})
   if(m.kind==='bitcoin'){
    if(!this.statusJob||now>=this.refreshAt){
     this.refreshAt=now+60000
-    this.statusJob=bitcoinStatus(this.settings)
+    this.statusJob=this.readOnly?bitcoinHeight().then(height=>({kind:'bitcoin',height}),()=>({kind:'bitcoin'})):bitcoinStatus(this.settings)
    }
    return void this.statusJob.then(result=>send(c.ws,result))
   }
@@ -225,6 +249,7 @@ export class BitQuest extends DurableObject {
   if(text){this.snapshot(c.w,c);send(c.ws,{kind:'notice',text})}
  }
  tick(){
+  if(this.paused)return
   this.frame++
   const now=Date.now()
   for(const c of this.sockets.values()){

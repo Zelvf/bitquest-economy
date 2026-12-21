@@ -23,12 +23,13 @@ socket.onclose=e=>{
  if(document.pointerLockElement)document.exitPointerLock()
  $('fail').style.pointerEvents='auto';$('fail').onclick=()=>location.reload()
  $('fail').style.background='#ffdc86'
- $('fail').textContent=(e.reason||'Server disconnected')+' · Refresh to reconnect or open the other world.'
+ $('fail').textContent=e.reason==='Game paused by admin'?'Game paused by admin · Click to retry after it resumes.':(e.reason||'Server disconnected')+' · Refresh to reconnect or open the other world.'
 }
 socket.onmessage=e=>{
  const s=JSON.parse(e.data)
+ if(mainnetView()&&s.text)s.text=s.text.replaceAll('mined test sats','mining points').replaceAll('test sats','credits')
  if(s.kind==='bitcoin'){
-  if(menu==='wallet')$('status').textContent='PublicNode · '+(s.height?'mainnet block '+s.height:'unavailable')+' · Test signer '+(s.testSigned?'verified':'unavailable')+' · No broadcast'
+  if(menu==='wallet')$('status').textContent='PublicNode · '+(s.height?'mainnet block '+s.height:'unavailable')+(mainnetView()?' · Read only':' · Test signer '+(s.testSigned?'verified':'unavailable')+' · No broadcast')
   return
  }
  if(s.kind==='holdings'){if(menu==='wallet')$('status').textContent=s.text;return}
@@ -50,7 +51,7 @@ socket.onmessage=e=>{
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
  $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
- $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':'SIMULATION · NO CASH VALUE'
+ $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':mainnetView()?'GAME POINTS · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
  try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
  return
  }
@@ -135,7 +136,7 @@ function quest(){
 }
 function hint(){
  if(msgEnd>clock)return msg
- if(target?.type===20)return 'Bitcoin ore · Sunpick · +50 test sats'
+ if(target?.type===20)return mainnetView()?'Bitcoin ore · +50 mining points':'Bitcoin ore · Sunpick · +50 test sats'
  if(target?.type===18)return 'Right-click   Open workbench'
  if(near())return 'Right-click   Trade with Saffron'
  if(target?.mob)return target.mob.kind+'   ·   '+target.mob.hp+' HP    ·    Strike'
@@ -158,14 +159,14 @@ function show(kind,feedback=''){
  $('veil').style.display='flex'
  if(document.pointerLockElement)document.exitPointerLock()
  const con=$('content');con.replaceChildren();con.closest('article').scrollTop=0
- $('title').textContent={chat:'World chat',pause:'Game menu',bag:'Inventory & crafting',claim:'Land charter',shop:'Juniper Market',help:'Field guide',wallet:'Test wallet',world:'Shared worlds'}[kind]
+ $('title').textContent={chat:'World chat',pause:'Game menu',bag:'Inventory & crafting',claim:'Land charter',shop:'Juniper Market',help:'Field guide',wallet:mainnetView()?'Game wallet':'Test wallet',world:'Shared worlds'}[kind]
  const add=(tag,s)=>{let el=document.createElement(tag);el.textContent=s;con.append(el);return el}
  const text=s=>add('p',s)
  function tags(values){let row=add('div','');row.className='row';for(const v of values){let e=document.createElement('span');e.textContent=v;row.append(e)}}
  function button(title,cost,action,ok=true){let b=add('button',title),v=document.createElement('b');v.textContent=cost;b.append(v);b.disabled=!ok;b.onclick=()=>{if(typeof action==='function')action();else cmd(action)}}
  if(kind==='pause'){
  text('Multiplayer continues while this menu is open.')
- button('Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
+ button(mainnetView()?'Bitcoin withdrawal status':'Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
  button('Inventory & crafting','E',()=>show('bag'))
  button('Controls','H',()=>show('help'))
  button('Shared worlds','M',()=>show('world'))
@@ -204,6 +205,10 @@ function show(kind,feedback=''){
  text('T world chat · E inventory and crafting · Tab player list · F1 hide HUD · F3 coordinates · F5 camera. Browser or system shortcuts may take priority.')
  text('G plant or harvest · C claim land · V wallet & market · M worlds · R return to camp. Follow the blue marker to the caves.')
  button('Shared worlds','M',()=>show('world'))
+ }
+ if(mainnetView()&&['shop','claim','wallet'].includes(kind)){
+  const walker=document.createTreeWalker($('content'),NodeFilter.SHOW_TEXT)
+  while(walker.nextNode())walker.currentNode.nodeValue=walker.currentNode.nodeValue.replace(/\b(?:test )?sats?\b/gi,x=>x.endsWith('s')?'credits':'credit')
  }
  $('status').textContent=feedback||(kind==='wallet'&&pendingOrder?'Checking the private node…':'')
 }
