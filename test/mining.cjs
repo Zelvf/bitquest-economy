@@ -20,6 +20,12 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await a.waitForFunction(()=>p.mined===50)
  }
  await a.keyboard.press('v')
+ if(await a.evaluate(()=>mainnetView())){
+  await a.getByText('Bitcoin withdrawal status',{exact:true}).click()
+  await a.getByText('Bitcoin withdrawals locked').waitFor()
+  console.log('PASS mainnet transfer lock')
+  return
+ }
  await a.getByText('Withdraw mined test sats',{exact:true}).click()
  if(new URL(url).hostname==='127.0.0.1'){
   await a.getByText('Review withdrawal').click()

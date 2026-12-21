@@ -1,3 +1,4 @@
+import {motionFrame,patch} from './stream.js'
 import {bitcoinHeight,bitcoinStatus,testReceipt} from './bitcoin.js'
 import {mode,challenge,authorize,demoAddress,mainnetRead} from './rewards.js'
 import {HOURLY_SATS,allowance} from './limits.js'
@@ -114,7 +115,7 @@ export class BitQuest extends DurableObject {
    const offset=[-1,1,-2,2,-3,3,-4].find(x=>!w.map.collide(x+.5,5,14.5)&&w.map.solid(x,4,14)&&![...w.active.values()].some(({p:b})=>Math.hypot(x+.5-b.x,14.5-b.z)<.85))
    if(offset!==undefined)p.x+=offset
   }
-  Object.assign(c,{w,p,slot:w.active.get(id),lastInput:Date.now()})
+  Object.assign(c,{w,p,compact:m.stream===1,slot:w.active.get(id),lastInput:Date.now()})
   w.clients.set(id,c);w.dirty=true
   this.save(w)
   send(c.ws,{kind:'welcome',rewardMode:this.readOnly?"mainnet-read-only":mode(this.settings),balanceCheck:!!(this.settings.BITQUEST_MAINNET_MINT&&this.settings.HELIUS_MAINNET_RPC_URL),demoAddress,username:p.username,id,token,world:m.world})
@@ -229,6 +230,7 @@ export class BitQuest extends DurableObject {
    if(m.yaw!==p.yaw||m.pitch!==p.pitch||m.slot!==p.slot||Object.values(next).some(Boolean))c.last=now
    p.yaw=m.yaw;p.pitch=Math.max(-1.52,Math.min(1.52,m.pitch));p.slot=m.slot
    slot.input=next;c.lastInput=now
+   if(c.compact&&Number.isSafeInteger(m.echo))c.echo=m.echo
   }else if(m.kind==='economy'){
    if(now<(c.tradeAt||0))return send(c.ws,{kind:'result',text:'Wait a moment and retry.'})
    c.tradeAt=now+150;c.last=now
@@ -260,15 +262,30 @@ export class BitQuest extends DurableObject {
    if(!w.clients.size)continue
    w.tick();w.dirty=true
    for(const c of w.clients.values())if(c.slot.input.held||c.slot.input.using)this.act(c,c.slot.input.held?'act':'use')
-   if(this.frame%2===0)this.snapshot(w)
+   this.snapshot(w,null,true)
    if(this.frame%200===0)this.save(w)
   }
  }
- snapshot(w,only){
+ snapshot(w,only,tick=false){
   const {time,pool,claims,crops,foes,edits,revision}=w.state
   const peers=Array.from(w.active.values(),({p})=>({id:p.id,username:p.username,x:p.x,y:p.y,z:p.z,hp:p.hp,gear:p.gear,yaw:p.yaw,sneak:p.sneak}))
+  let base,shared
+  const now=Date.now()
   for(const c of only?[only]:w.clients.values()){
-   if(c.ws.bufferedAmount>262144)continue
+   if(c.ws.bufferedAmount>65536)continue
+   if(c.compact){
+    if(!base){
+     base=motionFrame({peers,foes,time})
+     shared={roster:JSON.stringify(peers.map(({id,username,gear})=>({id,username,gear}))),
+      species:JSON.stringify(foes.map(a=>a.kind)),drops:JSON.stringify(w.state.drops),pool:JSON.stringify(pool),
+      offers:JSON.stringify(Object.values(w.state.offers)),claims:JSON.stringify(claims),crops:JSON.stringify(crops)}
+    }
+    const frame=patch(c,base,shared,now)
+    if(c.rev!==revision){frame.edits=w.editsSince(c.rev);c.rev=revision}
+    send(c.ws,frame)
+    continue
+   }
+   if(tick&&this.frame%2)continue
    send(c.ws,{kind:'state',drops:w.state.drops,me:c.p,offers:Object.values(w.state.offers),peers,time,pool,claims,crops,foes,revision,edits:c.rev===revision?undefined:edits})
    c.rev=revision
   }

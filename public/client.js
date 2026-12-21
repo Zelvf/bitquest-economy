@@ -12,7 +12,7 @@ function joinGame(username){
  try{resume=sessionStorage.getItem(key)||'';local=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
  let link=''
  try{link=sessionStorage.getItem('bitquest-'+(room==='Vale'?'Ridge':'Vale'))||''}catch{}
- send({kind:'join',world:room,resume,local,username,link})
+ send({kind:'join',stream:1,world:room,resume,local,username,link})
 }
 socket.onopen=()=>joinGame()
 $('joinGame').onsubmit=e=>{e.preventDefault();if(socket.readyState===1)joinGame($('username').value.trim());else location.reload()}
@@ -69,13 +69,14 @@ socket.onmessage=e=>{
  if(s.text==='Back at camp'){p.yaw=0;p.pitch=-.075}
  return
  }
+ if(s.kind==='motion')unpack(s)
  if(s.kind!=='state')return
  drops=s.drops||[]
  const oldRev=p?.packRev
  const a=s.me
  if(!ready){slot=a.slot;p=a}
  else {if(p.hp>a.hp)hurt=s.time;p={...a,yaw:p.yaw,pitch:p.pitch}}
- const changed=JSON.stringify(offers)!==JSON.stringify(s.offers)
+ const changed=offers!==s.offers&&JSON.stringify(offers)!==JSON.stringify(s.offers)
  offers=s.offers||[]
  if(changed)showOffers()
  inv=p.inv;coins=p.coins;stats=p.stats;upgrade=p.upgrade
@@ -93,10 +94,12 @@ socket.onmessage=e=>{
  if(ready&&v===0&&hypot(x-p.x,z-p.z)<7)burst(x+.5,y+.55,z+.5,palette[world[k]])
  world[k]=v;changes.push([x,z])
  }
- if(!ready||changes.length>4)terrain();else for(let [x,z] of changes)terrain(x,z)
- scenery()
+ // Only the lantern and tower support columns affect the static scenery.
+ if(!ready||changes.some(([x,z])=>['4,-6','8,-6','-14,-11','-9,-11','-14,-12','-3,-16','17,-14'].includes(x+','+z)))scenery()
+ terrain(ready?changes:undefined)
  }
  if(!ready&&!privateNode)walletInfo={outside:p.outside??100000}
+ syncCamera(s)
  if(oldRev!==p.packRev&&menu==='bag')updateBag()
  ready=true
 }
@@ -107,19 +110,22 @@ function notify(s){msg=s;msgEnd=clock+1.4}
 let lastPacket='',lastSent=0;function input(){
  if(!ready||!connected)return
  const k=active&&!menu?keys:{}
- const packet=JSON.stringify({kind:'input',yaw:+p.yaw.toFixed(4),pitch:+p.pitch.toFixed(4),slot,w:!!k.KeyW,a:!!k.KeyA,s:!!k.KeyS,d:!!k.KeyD,jump:!!k.Space,run:!!(k.ControlLeft||doubleRun&&k.KeyW),sneak:!!k.ShiftLeft,using:using&&active&&!menu,held:held&&active&&!menu})
+ const controls={kind:'input',yaw:+p.yaw.toFixed(4),pitch:+p.pitch.toFixed(4),slot,w:!!k.KeyW,a:!!k.KeyA,s:!!k.KeyS,d:!!k.KeyD,jump:!!k.Space,run:!!(k.ControlLeft||doubleRun&&k.KeyW),sneak:!!k.ShiftLeft,using:using&&active&&!menu,held:held&&active&&!menu}
+ const packet=JSON.stringify(controls)
  const now=performance.now()
  if(socket.readyState===1&&(packet!==lastPacket||now-lastSent>(held||using||k.ShiftLeft||k.KeyW||k.KeyA||k.KeyS||k.KeyD||k.Space?260:15000))){
- socket.send(packet);lastPacket=packet;lastSent=now
+ rememberInput(now,controls)
+ socket.send(JSON.stringify({...controls,echo:Math.round(now)}));lastPacket=packet;lastSent=now
  }
 }
-setInterval(()=>{if(active)input()},100)
+setInterval(()=>{if(active)input()},50)
 function cmd(action){input();send({kind:'do',action});if(action==='act'||action==='use'||action==='farm')swing=clock}
 function updateFrame(dt){
+ advanceCamera(dt)
  if(active&&!menu){
  p.yaw+=(+!!keys.ArrowRight-!!keys.ArrowLeft)*dt*2;p.pitch=clamp(p.pitch+(+!!keys.ArrowUp-!!keys.ArrowDown)*dt*1.6,-1.52,1.52)
  if((held||using)&&clock-swing>.34)swing=clock
- target=map.aim(p,foes)
+ target=map.aim(cameraBody,foes)
  }
  for(let i=particles.length-1;i>=0;i--){let s=particles[i];s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt;s.vy-=10*dt;if((s.life-=dt)<0)particles.splice(i,1)}
 }
@@ -166,6 +172,7 @@ function show(kind,feedback=''){
  function button(title,cost,action,ok=true){let b=add('button',title),v=document.createElement('b');v.textContent=cost;b.append(v);b.disabled=!ok;b.onclick=()=>{if(typeof action==='function')action();else cmd(action)}}
  if(kind==='pause'){
  text('Multiplayer continues while this menu is open.')
+ graphicsMenu(con)
  button(mainnetView()?'Bitcoin withdrawal status':'Withdraw mined test sats','₿',()=>{walletTab='Withdraw';show('wallet')})
  button('Inventory & crafting','E',()=>show('bag'))
  button('Controls','H',()=>show('help'))

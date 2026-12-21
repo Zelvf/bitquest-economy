@@ -21,6 +21,15 @@ async function join(world){
   return socket.result.text
  }
  const d={action:'deposit',amount:500,seq:1}
+ if(one.welcome.rewardMode==='mainnet-read-only'){
+  assert.match(await order(one,d),/locked/)
+  assert.match(await order(one,{action:'withdraw',amount:500,seq:1}),/locked/)
+  assert.equal(one.state.me.coins,0)
+  assert.ok(!two.state.peers.some(x=>x.token||x.entries||x.coins||x.inv))
+  for(const s of [one,two])s.close(1000)
+  console.log('PASS legacy client, origin, upgrade, locked transfers and peer privacy')
+  return
+ }
  assert.match(await order(one,d),/confirmed/)
  assert.match(await order(one,d),/processed/)
  assert.match(await order(one,{action:'withdraw',seq:2,amount:501}),/Insufficient/)

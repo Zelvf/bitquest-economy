@@ -1,3 +1,4 @@
+import './public/movement.js'
 import './public/pack.js'
 import {setup,record} from './economy.js'
 'use strict'
@@ -37,7 +38,22 @@ function makeWorld(variant=0,previous){
  active.set(id,{p,input:{},next:0});return p
  }
  function home(p){Object.assign(p,{x:.5,z:14.5,y:5,vy:0,yaw:0,pitch:-.075})}
- function change(x,y,z,t){put(x,y,z,t);state.edits[idx(x,y,z)]=t;state.revision++}
+ // Recent edits stay in memory. Reconnects and lagging clients get the complete saved map.
+ const changed=[]
+ function change(x,y,z,t){
+  put(x,y,z,t)
+  const key=idx(x,y,z)
+  state.edits[key]=t;state.revision++
+  changed.push(key)
+  if(changed.length>128)changed.shift()
+ }
+ function editsSince(rev){
+  const count=state.revision-rev
+  if(!Number.isInteger(rev)||count>changed.length||count<0)return state.edits
+  const edits={}
+  for(let i=changed.length-count;i<changed.length;i++)edits[changed[i]]=state.edits[changed[i]]
+  return edits
+ }
  function money(p,n,note){
  if(p.coins+n<0||state.pool<n)return false
  p.coins+=n;state.pool-=n;record(state,p,n,note);return true
@@ -162,17 +178,7 @@ function makeWorld(variant=0,previous){
  return ({7:'Amber +1',14:'Copper ore +1',15:'Frost crystal +1',5:'Cedar log +1',3:'Stone +1'})[type]||'Mined'
  }
  function move(p,i,dt){
- p.sneak=!!i.sneak
- const f=+!!i.w-!!i.s,r=+!!i.d-!!i.a,v=(p.sneak?1.35:i.run&&f>0?7:4.5)*dt/max(1,hypot(f,r))
- const dx=(cos(p.yaw)*r+sin(p.yaw)*f)*v,dz=(sin(p.yaw)*r-cos(p.yaw)*f)*v
- const supported=(x,z)=>!p.sneak||!p.ground||i.jump||collide(x,p.y-.55,z)
- if(supported(p.x+dx,p.z)&&!collide(p.x+dx,p.y,p.z))p.x+=dx
- if(supported(p.x,p.z+dz)&&!collide(p.x,p.y,p.z+dz))p.z+=dz
- if(i.jump&&p.ground)p.vy=8.2
- p.vy=max(-18,p.vy-22*dt)
- let y=p.y+p.vy*dt;p.ground=false
- if(collide(p.x,y,p.z)){if(p.vy<0){p.y=floor(y)+1;p.ground=true}p.vy=0}else p.y=y
- if(pond(p.x,p.z)<1&&p.y<4.62){p.y=4.62;p.ground=true;p.vy=0}
+ stepBody(p,i,dt,map)
  if(state.time-p.hurt>6)p.hp=min(100,p.hp+dt*(claims[tile(p.x,p.z)]===p.id?6:2.5))
  }
  function tick(){
@@ -207,7 +213,7 @@ function makeWorld(variant=0,previous){
  }
  }
  }
- return {state,map,join,active,apply,tick,site}
+ return {state,map,join,active,apply,tick,site,editsSince}
 }
 function damage(p,n){return Math.ceil(n*(1-(p.gear.helm?.2:0)-(p.gear.vest?.35:0)))}
 const ceilSeconds=Math.ceil
