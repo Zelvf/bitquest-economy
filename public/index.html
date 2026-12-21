@@ -8,7 +8,7 @@ button{padding:10px 14px;font-size:14px;background:#2c4656}
 button:disabled{opacity:.67}article small{color:#82eace}button:hover{background:#405e6c}
 .row{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.row span{background:#233949;padding:7px 9px;font:600 13px monospace;color:#fcebc7;border-bottom:2px solid #456074}
 #content hr{border:0;border-top:1px solid #566976}#content code{font-size:12px}
-#status{font-size:14px;min-height:18px}#fail{padding:12px;font-weight:900;pointer-events:none}#fail:empty{display:none}
+#status{font-size:14px;min-height:18px}#fail{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:20;padding:12px;font-weight:900;cursor:pointer;background:#ffdc86;color:#182432;text-align:center}#fail:empty{display:none}
 
 .balances,.nav{display:flex;gap:6px;margin-bottom:10px}.balances div,.nav button{flex:1;min-width:0}.balances div{background:#10202c;border-left:3px solid #698681;padding:10px}.balances span,.entry div{color:#a2b9cb;font-size:12px}.balances strong{display:block;font-size:20px;color:#ffd473;margin-top:6px}.nav button{text-align:center;padding:9px 2px;font:700 13px monospace}.nav .selected,.submit:hover{background:#75e3c3;color:#122b34}label{display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-size:14px}input,select{width:42%;box-sizing:border-box;background:#101e2b;border:1px solid #597886;color:#ffdf91;padding:8px;font:700 15px monospace}h3{color:#81deca;font-size:14px;margin:16px 0 6px}.entry{padding:10px 0;border-top:1px solid #354855;font-size:14px}.entry div{margin:4px 0}summary{cursor:pointer;color:#ffd473}details img{display:block;width:130px;margin:10px auto}#status:not(:empty){position:sticky;bottom:0;background:#122b34;padding:10px}article{max-height:90vh;box-sizing:border-box}
 article.bag{width:min(842px,98vw);--sz:clamp(32px,5.7vw,53px)}
@@ -36,6 +36,6 @@ article.bag .mainPack{flex:0 0 calc(9 * var(--sz) + 32px)}article.bag .book p{ma
 #joinGame button{background:#ffc95f;color:#162434;text-align:center;padding:13px}
 #nameError{color:#ffab88}
 </style>
-<canvas id="view"></canvas><canvas id="hud"></canvas><div id="fail"></div><div id="veil"><article><small>BITQUEST &nbsp; / &nbsp; <span id="mode">GAME WALLET</span></small><h1 id="title"></h1><section id="content"></section><div id="status"></div><button id="close">Return to valley</button></article></div>
+<canvas id="view"></canvas><canvas id="hud"></canvas><div id="fail" role="status"></div><div id="veil"><article><small>BITQUEST &nbsp; / &nbsp; <span id="mode">GAME WALLET</span></small><h1 id="title"></h1><section id="content"></section><div id="status"></div><button id="close">Return to valley</button></article></div>
 <div id="start" hidden><form id="joinGame"><small>MULTIPLAYER</small><h1>BITQUEST</h1><label for="username">Choose a username</label><input id="username" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="nameError" role="alert"></p><button>Play →</button></form></div>
 <script src="mining.js"></script><script src="terrain.js"></script><script src="render.js"></script><script src="wallet.js"></script><script src="pack.js"></script><script src="panels.js"></script><script src="movement.js"></script><script src="motion.js"></script><script src="client.js"></script></html>

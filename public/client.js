@@ -4,28 +4,86 @@ const ores={1:'Turf',2:'Soil',3:'Stone',4:'Bedrock',5:'Cedar',7:'Amber',10:'Boar
 let using=false,lastForward=-Infinity,doubleRun=false,drops=[],camera=0,hideHUD=false,debugView=false
 let ready=false,connected=false,loading=false,active=false,held=false,menu='',keys={},msg='',msgEnd=0,clock=0,swing=-5,hurt=-10
 let p,inv,peers=[],foes=[],claims={},crops={},coins=0,pool=0,stats,slot=0,target,upgrade=false
-const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play')
 const key='bitquest-'+room
-const send=data=>{if(socket.readyState===1)socket.send(JSON.stringify(data))}
-function joinGame(username){
- let resume='',local=[]
- try{resume=sessionStorage.getItem(key)||'';local=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
- let link=''
- try{link=sessionStorage.getItem('bitquest-'+(room==='Vale'?'Ridge':'Vale'))||''}catch{}
- send({kind:'join',stream:1,world:room,resume,local,username,link})
+let socket,sessionToken='',leaving=false,retryTimer,attempts=0,stableTimer
+const send=data=>{if(socket?.readyState===1)socket.send(JSON.stringify(data))}
+function savedProfile(){
+ let resume='',local=[],link=''
+ try{
+  resume=sessionStorage.getItem(key)||''
+  link=sessionStorage.getItem('bitquest-'+(room==='Vale'?'Ridge':'Vale'))||''
+  const tokens=JSON.parse(localStorage.getItem(key)||'[]')
+  if(Array.isArray(tokens))local=tokens.filter(t=>typeof t==='string').slice(-8)
+ }catch{}
+ return {resume,local,link}
 }
-socket.onopen=()=>joinGame()
-$('joinGame').onsubmit=e=>{e.preventDefault();if(socket.readyState===1)joinGame($('username').value.trim());else location.reload()}
-socket.onclose=e=>{
+function promptName(error=''){
+ $('start').hidden=false;$('nameError').textContent=error;$('username').focus()
+}
+function joinGame(username){
+ // A reconnect must never fall back to a different guest on a shared browser.
+ const profile=sessionToken?{resume:sessionToken}:savedProfile()
+ send({kind:'join',stream:1,world:room,...profile,username})
+}
+function banner(text){
+ const el=$('fail')
+ el.textContent=text
+ el.onclick=()=>location.reload()
+}
+function disconnected(code,reason){
+ clearTimeout(stableTimer)
+ connected=false
+ stopInput()
  $('start').hidden=true
- connected=active=false
  $('veil').style.display='none'
  if(document.pointerLockElement)document.exitPointerLock()
- $('fail').style.pointerEvents='auto';$('fail').onclick=()=>location.reload()
- $('fail').style.background='#ffdc86'
- $('fail').textContent=e.reason==='Game paused by admin'?'Game paused by admin · Click to retry after it resumes.':(e.reason||'Server disconnected')+' · Refresh to reconnect or open the other world.'
+ // Discard unsent actions. Only a fresh authoritative snapshot may restore play.
+ menu='';carry.hidden=true;dragging=null;bench=false;overCell=-1;bagQueue=[];bagBusy=false
+ pendingOrder=rewardWaiting=false;proof=null;walletInfo=null
+ lastPacket='';localInput={};motionLog=[];peerTracks.clear();foeTracks.clear()
+ if(reason==='Game paused by admin')return banner('Game paused by admin · Click to retry after it resumes.')
+ if(sessionToken&&[1001,1005,1006,1011,1012,1013,4000].includes(code)&&attempts<4){
+  banner('Reconnecting to '+room+'… '+(attempts+1)+'/4')
+  retryTimer=setTimeout(()=>connect(),750*2**attempts++)
+  return
+ }
+ banner((reason||'Server disconnected')+' · Click to reconnect.')
 }
-socket.onmessage=e=>{
+function connect(username){
+ if(leaving)return
+ const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/play')
+ const deadline=setTimeout(()=>{
+  if(ws!==socket||leaving)return
+  ws.onclose=ws.onmessage=ws.onopen=null
+  ws.close()
+  disconnected(4000,'Connection timed out')
+ },12000)
+ ws.onopen=()=>joinGame(username)
+ ws.onclose=e=>{
+  clearTimeout(deadline)
+  if(ws===socket&&!leaving)disconnected(e.code,e.reason)
+ }
+ ws.onmessage=e=>{
+  if(ws!==socket||leaving)return
+  clearTimeout(deadline)
+  receive(e)
+ }
+}
+$('joinGame').onsubmit=e=>{
+ e.preventDefault()
+ const username=$('username').value.trim()
+ if(socket?.readyState===1)joinGame(username)
+ else if(!socket||socket.readyState===3)connect(username)
+}
+window.addEventListener('pagehide',()=>{
+ leaving=true;clearTimeout(retryTimer);clearTimeout(stableTimer)
+ socket?.close(1000,'Leaving world')
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+const profile=savedProfile()
+if(profile.resume||profile.local.length||profile.link)connect()
+else promptName()
+function receive(e){
  const s=JSON.parse(e.data)
  if(mainnetView()&&s.text)s.text=s.text.replace(/(\d+) mined test sats/g,(_,n)=>Mining.btc(Number(n))).replaceAll('test sats','credits')
  if(s.kind==='bitcoin'){
@@ -39,7 +97,8 @@ socket.onmessage=e=>{
  }
  if(s.kind==='holdings'){if(menu==='wallet')$('status').textContent=s.text;return}
  if(s.kind==='name'){
-  $('start').hidden=false;$('nameError').textContent=s.error;$('username').focus();return
+  if(sessionToken)return socket.close(4000,'Session unavailable')
+  return promptName(s.error)
  }
  if(['proof','rewardError','rewardDone'].includes(s.kind)){
   rewardWaiting=false
@@ -55,6 +114,11 @@ socket.onmessage=e=>{
  if(s.kind==='chatError')return receiveChat({text:'Wait one second between messages. Limit 160 characters.'})
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
+ if(sessionToken&&sessionToken!==s.token)return socket.close(4001,'Session changed')
+ sessionToken=s.token
+ stableTimer=setTimeout(()=>{attempts=0},15000)
+ $('fail').textContent=''
+ if(ready){ready=false;cameraBody=null;hasSample=false}
  $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;paymentsActive=s.payouts===true;rewardMint=s.mint;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
  $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':paymentsActive?'MINING REWARDS':mainnetView()?'GAME BALANCE · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
  try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
