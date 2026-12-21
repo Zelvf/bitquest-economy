@@ -31,7 +31,7 @@ async function startLab(root){
  const args=method==='sendtoaddress'?Object.fromEntries(params.map(v=>v.split('='))):paramsTyped
  if(method==='sendtoaddress'){args.amount=Number(args.amount);args.fee_rate=Number(args.fee_rate)}
  const url='http://127.0.0.1:'+port+(wallet?'/wallet/'+encodeURIComponent(wallet):'/')
- const res=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+ const res=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(method==='generatetoaddress'?60000:10000),
   headers:{Authorization:'Basic '+Buffer.from(auth).toString('base64'),'Content-Type':'application/json'},
   body:JSON.stringify({jsonrpc:'2.0',id:1,method,params:args})})
  const body=await res.json()

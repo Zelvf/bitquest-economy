@@ -51,6 +51,7 @@ function walletPanel({add,text,tags}){
    }
   }
  }
+ if(p.pendingReward)text('Pending admin review · '+p.pendingReward.amount+' test sats reserved. Rejection returns them to your mined balance.')
  if(walletTab==='Withdraw'){
   payoutPanel({add,text,button,con,go})
  }else if(walletTab==='Overview'){
@@ -131,6 +132,8 @@ function payoutPanel({add,text,button,con,go}){
  const dest=privateNode?walletInfo?.external:practiceDestination
  const min=privateNode?500:1
  text('Available · '+p.mined+' mined test sats. '+(privateNode?'Private Bitcoin Core regtest only.':'Simulation only. No BTC or SOL will move.'))
+ if(p.pendingReward)return
+ if(!privateNode)text('Submitting reserves your test sats until an admin approves or rejects the request.')
  if(rewardMode==='disabled'){text('Token verification is unavailable.');return}
  text('Requires at least 1,000,000 BitQuest tokens. '+(practice?'Practice uses a simulated holder. Do not send any funds.':'Devnet tokens only.'))
  if(proof){
@@ -139,7 +142,7 @@ function payoutPanel({add,text,button,con,go}){
   const sol=(proof.lamports/1e9).toFixed(9)
   if(practice){
    text('Practice transfer · '+sol+' simulated SOL. No payment required.')
-   button(con,'Simulate verification and withdraw',()=>requestPayout({kind:'checkReward',nonce:proof.nonce,practice:true}))
+   button(con,privateNode?'Simulate verification and withdraw':'Submit for admin review',()=>requestPayout({kind:'checkReward',nonce:proof.nonce,practice:true}))
   }else{
    text('Solana devnet only · send exactly '+sol+' devnet SOL from '+proof.owner+' to')
    add('code',proof.receiver)

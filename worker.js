@@ -1,5 +1,6 @@
 import {bitcoinStatus,testReceipt} from './bitcoin.js'
-import {mode,challenge,authorize,complete,demoAddress,mainnetRead} from './rewards.js'
+import {mode,challenge,authorize,demoAddress,mainnetRead} from './rewards.js'
+import {hold,decide} from './review.js'
 import {chooseName} from './identity.js'
 import {chat,inventory} from './messages.js'
 import {execute} from './economy.js'
@@ -114,21 +115,50 @@ export class BitQuest extends DurableObject {
    reply(e.message==='At least 1,000,000 BitQuest tokens required'?'Below the 1,000,000 token minimum.':'Cannot verify this wallet. Check the address and retry later.')
   }
  }
+ // Only available to Workers with a binding to this Durable Object.
+ listReviews(){
+  const rows=[]
+  for(const world of ['Vale','Ridge']){
+   const s=this.room(world).state
+   for(const p of Object.values(s.players))if(p.pendingReward)rows.push({...p.pendingReward,world})
+   for(const row of s.reviewHistory||[])rows.push({...row,world})
+  }
+  return rows.sort((a,b)=>Number(b.state==='Pending')-Number(a.state==='Pending')||(b.closed||b.at)-(a.closed||a.at))
+ }
+ async decideReview(id,action){
+  if(!['approve','reject'].includes(action)||typeof id!=='string')return 'invalid'
+  for(const world of ['Vale','Ridge']){
+   const w=this.room(world),p=Object.values(w.state.players).find(p=>p.pendingReward?.id===id)
+   if(!p)continue
+   const order=p.pendingReward
+   let receipt
+   if(action==='approve'){
+    try{receipt=await testReceipt(this.settings,order)}catch{return 'unavailable'}
+   }
+   // Recheck after the signer call. One synchronous save covers both balance and decision.
+   if(!decide(w.state,p,id,action,receipt))return 'stale'
+   w.dirty=true;this.save(w)
+   const c=w.clients.get(p.id)
+   if(c){
+    this.snapshot(w,c)
+    send(c.ws,{kind:'rewardDone',text:action==='approve'?'Test withdrawal approved. No BTC sent.':'Withdrawal rejected. Test sats returned.'})
+   }
+   return 'ok'
+  }
+  return 'stale'
+ }
  async reward(c,m){
   const {w,p,slot,ws}=c
   if(slot.checking||Date.now()<(slot.rewardNext||0))return send(ws,{kind:'rewardError',text:'Please wait before retrying.'})
   slot.checking=true;slot.rewardNext=Date.now()+200
   try{
+   if(p.pendingReward)throw Error("A withdrawal is already pending review.")
    if(m.kind==='requestReward')return send(ws,await challenge(slot,m,this.settings,false))
    const order=await authorize(slot,m,this.settings)
    if(w.clients.get(p.id)!==c)return
-   let receipt
-   try{receipt=await testReceipt(this.settings,order)}
-   catch{throw Error('Test signer unavailable. Your mined balance is unchanged. Start a new request.')}
-   if(w.clients.get(p.id)!==c)return
-   complete(w.state,p,order,receipt)
+   hold(w.state,p,order)
    w.dirty=true;this.save(w);this.snapshot(w,c)
-   send(ws,{kind:'rewardDone',text:'Simulated withdrawal complete. No BTC was sent.'})
+   send(ws,{kind:'rewardDone',text:'Pending admin review. Test sats reserved.'})
   }catch(error){send(ws,{kind:'rewardError',text:error.message})}
   finally{slot.checking=false}
  }

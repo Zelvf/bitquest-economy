@@ -1,0 +1,9 @@
+{
+ "name":"bitquest-payout-review",
+ "main":"worker.js",
+ "compatibility_date":"2026-06-01",
+ "workers_dev":true,
+ "preview_urls":false,
+ "durable_objects":{"bindings":[{"name":"REVIEW","class_name":"Review"},{"name":"GAME","class_name":"BitQuest","script_name":"bitquest-economy"}]},
+ "migrations":[{"tag":"v1","new_sqlite_classes":["Review"]}]
+}

@@ -77,7 +77,7 @@ Arrange four cedar boards in the 2×2 grid or choose Workbench in the recipe boo
 
 The live game uses Cloudflare Workers static assets, a WebSocket endpoint and a SQLite-backed Durable Object. Cloudflare runs both public worlds independently of your computer. For your own copy, use Node 24 and npm ci, choose a unique Worker name in wrangler.jsonc, sign in with npx wrangler login, and deploy the private signer before the game as described below. Keep the existing Worker name, binding, migration and object ID when updating a world you already host. Check account limits before publishing. A Git push alone does not deploy this project.
 
-The public simulator never contacts a Bitcoin node. Running the private regtest lab without a personal computer requires an always-on machine for Node and Core. Keep the lab private and use a secure remote connection or SSH forwarding to the loopback web port. Never publish wallet data or expose the RPC listener.
+The public simulator uses PublicNode for a read-only block height check. Running the private regtest lab without a personal computer requires an always-on machine for Node and Core. Keep the lab private and use a secure remote connection or SSH forwarding to the loopback web port. Never publish wallet data or expose the RPC listener.
 
 Each world starts with 1,000 reward sats. Enemies award 6, 9 or 14 sats. Sell amber for 5 or grain for 3. Collect a 20 sat daily bonus after a new kill, sale or harvest since the last claim, once per UTC day. Land costs 10. Market sales contribute 2% rounded down. Shop purchases and land fees replenish the pool. Rewards stop when funds are insufficient. Only deposits and withdrawals cross the private chain boundary.
 
@@ -142,3 +142,13 @@ npx wrangler deploy --config wrangler.jsonc
 ```
 
 Use both configs for local Worker development. Run node test/network.cjs http://127.0.0.1:18763 against the running game to test the browser network panel. The npm test suite also checks a separate spend against an isolated regtest node using testmempoolaccept without broadcasting the signed spend. The isolated node and disposable test directory are shut down and removed after the test. Keep all private keys out of this project.
+
+## Player withdrawal review on Cloudflare
+
+In the game, press V, choose Withdraw mined test sats, review the amount and submit for admin review. Each player can have one open request per world. The game stores the reservation and balance together. The History tab records the hold and decision. Returning credits under Transfer is a separate simulation.
+
+The admin Worker uses a private GAME binding to the same Durable Object as both worlds. Open /admin on that Worker, sign in and refresh the queue. Approval verifies a disposable signature and consumes the reservation. Rejection restores the test sats. If signing fails the request stays pending. The dashboard shows the latest 50 decisions per world. Only test addresses are accepted. There is no translation from simulated balances or holder proofs to mainnet claims.
+
+Deploy the game before admin/wrangler.jsonc. Set ADMIN_CHECK only on the admin Worker as a Cloudflare secret. Missing configuration locks the page. The verifier format is a random 24-byte hex salt, a period and base64 PBKDF2-SHA256 of the password using the hex string as UTF-8 salt, 100000 iterations and 32 output bytes. Use a unique high-entropy password. Sign-in replaces the previous session and the session expires after 30 minutes. Keep local admin/.dev.vars out of Git.
+
+For a local integration test start the game and signer together as above, and the admin Worker separately with wrangler dev --local --port 18772 -c admin/wrangler.jsonc. Supply the local test password on standard input to node test/mining.cjs http://127.0.0.1:18763 http://127.0.0.1:18772 using a fresh local world. The test covers a refund, duplicate decision, reconnect and approval. The separate node signer/admin.cjs preview uses a temporary private Core regtest node and fictional examples only. Neither service needs a Bitcoin private key from the operator.

@@ -1,0 +1,26 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
+async function test(){
+ const origin=process.argv[2]
+ const password=require('node:fs').readFileSync(0,'utf8').trim()
+ const b=await chromium.launch({channel:'chrome'})
+ try{
+ const p=await b.newPage({viewport:{width:390,height:820}})
+ p.setDefaultTimeout(9000)
+ const click=async label=>{await Promise.all([p.waitForNavigation().then(r=>console.log(r.status())),p.getByRole('button',{name:label}).first().click()]);console.log(label,await p.title())}
+ await p.goto(origin+'/admin')
+ assert.equal(await p.locator('code').count(),0)
+ await p.fill('input','incorrect');await click('Sign in')
+ assert.match(await p.innerText('body'),/Sign-in failed/)
+ await p.fill('input',password);await click('Sign in')
+ assert.match(await p.innerText('body'),/Player requests/)
+ assert.match(await p.innerText('body'),/Refresh queue/)
+ const action='/reject/BQ-00000000-0000-0000-0000-000000000000'
+ const post=async source=>(await p.request.post(origin+action,{headers:{Origin:source},data:'test'})).status()
+ assert.equal(await post('https://example.org'),403)
+ assert.equal(await post(origin),409)
+ await click('Sign out')
+ assert.equal(await post(origin),401)
+ console.log('Review passed')
+ }finally{await b.close()}
+}
+test()
