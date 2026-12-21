@@ -26,6 +26,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await a.getByText('Withdrawal eligibility').waitFor()
   assert.match(await a.locator('#content').innerText(),/1,000,000 BitQuest tokens/)
   assert.match(await a.locator('#content').innerText(),/verification is unavailable/)
+  assert.ok(await a.getByLabel('Solana wallet').isDisabled())
+  assert.ok(await a.getByRole('button',{name:'Check BitQuest balance'}).isDisabled())
+  assert.match(await a.locator('#content').innerText(),/Do not send SOL/)
   console.log('PASS missing mint and mainnet transfer lock')
   return
  }

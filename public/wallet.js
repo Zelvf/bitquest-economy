@@ -78,7 +78,7 @@ function walletPanel({add,text,tags}){
     send({kind:'bitcoin'})
    },'tab')
   }
-  if(balanceCheck){
+  if(balanceCheck&&!mainnetView()){
    add('h3','Check BitQuest holdings · Solana mainnet')
    const address=add('input','');address.placeholder='Public Solana address only';address.maxLength=44;address.style.width='100%'
    button(con,'Check balance only',()=>{send({kind:'holdings',owner:address.value.trim()});$('status').textContent='Checking…'},'tab')
@@ -142,7 +142,24 @@ function payoutPanel({add,text,button,con,go}){
  if(mainnetView()){
   add('h3','Withdrawal eligibility')
   text('You need at least 1,000,000 BitQuest tokens to withdraw.')
-  text(balanceCheck?'Use the balance check on Overview to check your holdings. Payouts are unavailable.':'Token verification is unavailable until BitQuest launches. Withdrawals are closed.')
+  const field=add('label','Solana wallet')
+  const address=document.createElement('input')
+  address.placeholder='Public Solana address only'
+  address.autocomplete='off';address.spellcheck=false;address.maxLength=44
+  address.style.width='100%';field.append(address)
+  address.disabled=!balanceCheck
+  if(!balanceCheck)text('Token verification is unavailable until BitQuest launches. Withdrawals are closed.')
+  else text('This checks your token balance only. BTC payouts are unavailable.')
+  button(con,'Check BitQuest balance',()=>{
+   const owner=address.value.trim()
+   if(!balanceCheck)return
+   if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(owner)){
+    $('status').textContent='Enter a valid public Solana wallet address.'
+    return
+   }
+   send({kind:'holdings',owner})
+   $('status').textContent='Checking BitQuest holdings…'
+  },'tab',!balanceCheck)
   text('No funds have been sent. Do not send SOL.')
   text('Per player · 0.0002 BTC per rolling hour across both worlds. 100 new blocks reach this limit.')
   return
