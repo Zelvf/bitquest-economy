@@ -6,7 +6,7 @@ function fixture(){
  const wallet=newWallet()
  const input={network:'regtest',source:{sats:15000,txid:'ab'.repeat(32),index:0,confirmations:3,address:wallet.output.address},
  claims:[1,2].map(i=>({network:'regtest',kind:'approved-reward',id:'reward-0'+i,address:newWallet().output.address,sats:2500})),
- spentToday:0,usedIds:new Set(),policy:{min:1000,max:3000,daily:8000,rate:1,maxFee:400}}
+ spentToday:0,spentHour:0,usedIds:new Set(),policy:{min:1000,max:3000,daily:8000,rate:1,maxFee:400}}
  return {wallet,input}
 }
 test('offline batch preserves exact outputs, change and fee',()=>{
@@ -23,7 +23,7 @@ test('reject duplicate, stale, unfunded, practice and over-budget requests',()=>
  const {input}=fixture()
  for(const update of [
  {usedIds:new Set(['reward-01'])},{claims:[input.claims[0],input.claims[0]]},
- {network:'mainnet'},{policy:null},{spentToday:3000},
+ {network:'mainnet'},{policy:null},{spentToday:3000},{spentHour:undefined},{spentHour:-1},{spentHour:14828},
  {policy:{...input.policy,maxFee:100}},{source:{...input.source,confirmations:0}},
  {source:{...input.source,sats:5400}},
  ...[{kind:'practice'},{network:'practice'},{sats:50},{sats:3001},{sats:1.5},{address:'fake'}].map(c=>({claims:[{...input.claims[0],...c}]}))

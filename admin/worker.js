@@ -45,11 +45,12 @@ export class Review extends DurableObject {
   if(!session||session.until<=now||session.hash!==await digest(token))return req.method==='GET'?reply(page()):reply('Sign in again',401)
   if(req.method==='POST'&&path==='/logout'){await store.delete('session');return redirect('')}
   const game=this.env.GAME.get(this.env.GAME.idFromName('bitquest-economy-v1'))
-  if(req.method==='GET'&&path==='/admin')return reply(page(await game.listReviews()))
+  if(req.method==='GET'&&path==='/admin')return reply(page(await game.listReviews(),'',await game.reviewBudget()))
   const match=/^\/(approve|reject)\/(BQ-[a-f0-9-]{36})$/.exec(path)
   if(req.method!=='POST'||!match)return reply('Missing',404)
   const result=await game.decideReview(match[2],match[1])
   if(result==='ok')return redirect()
+  if(result==='limit')return reply('The shared hourly limit would be exceeded. This request stays pending. <a href="/admin">Return to review</a>',429)
   if(result==='unavailable')return reply('Test signer unavailable. Funds remain reserved. <a href="/admin">Retry</a>',503)
   return reply('Already handled or unavailable. <a href="/admin">Review</a>',409)
  }

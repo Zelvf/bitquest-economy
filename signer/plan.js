@@ -1,4 +1,5 @@
 // Offline payout preparation only. No private keys, signing or broadcast.
+import {HOURLY_SATS} from '../limits.js'
 import {Transaction,TEST_NETWORK,NETWORK,Address,OutScript} from '@scure/btc-signer'
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const sats=n=>Number.isSafeInteger(n)&&n>0&&n<=2100000000000000
@@ -8,7 +9,7 @@ function script(address,network){
  check(decoded?.type==='wpkh','Use a native P2WPKH address')
  return OutScript.encode(decoded)
 }
-export function unsignedBatch({network,source,claims,policy,spentToday,usedIds}){
+export function unsignedBatch({network,source,claims,policy,spentToday,spentHour,usedIds}){
  check(network==='regtest'||network==='mainnet','Network missing')
  const net=network==='regtest'?regtest:NETWORK
  check(policy&&[policy.min,policy.max,policy.daily,policy.maxFee,policy.rate].every(sats)
@@ -36,6 +37,7 @@ export function unsignedBatch({network,source,claims,policy,spentToday,usedIds})
  const vbytes=11+69+31*(outputs.size+1)
  const fee=vbytes*policy.rate
  check(fee<=policy.maxFee&&paid+fee<=policy.daily-spentToday,'Fee or daily budget exceeded')
+ check(Number.isSafeInteger(spentHour)&&spentHour>=0&&paid+fee<=HOURLY_SATS-spentHour,'Hourly budget missing or exceeded')
  const change=source.sats-paid-fee
  check(change>=500,'Insufficient input or change below minimum')
  const tx=new Transaction()

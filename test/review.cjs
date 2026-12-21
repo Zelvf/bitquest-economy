@@ -14,6 +14,7 @@ async function test(){
  await p.fill('input',password);await click('Sign in')
  assert.match(await p.innerText('body'),/Player requests/)
  assert.match(await p.innerText('body'),/Refresh queue/)
+ assert.match(await p.innerText('body'),/of 20,000 test sats available/)
  const action='/reject/BQ-00000000-0000-0000-0000-000000000000'
  const post=async source=>(await p.request.post(origin+action,{headers:{Origin:source},data:'test'})).status()
  assert.equal(await post('https://example.org'),403)

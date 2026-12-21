@@ -1,5 +1,6 @@
 import {bitcoinStatus,testReceipt} from './bitcoin.js'
 import {mode,challenge,authorize,demoAddress,mainnetRead} from './rewards.js'
+import {HOURLY_SATS,allowance} from './limits.js'
 import {hold,decide} from './review.js'
 import {chooseName} from './identity.js'
 import {chat,inventory} from './messages.js'
@@ -116,6 +117,9 @@ export class BitQuest extends DurableObject {
   }
  }
  // Only available to Workers with a binding to this Durable Object.
+ reviewBudget(){
+  return {limit:HOURLY_SATS,remaining:allowance([this.room('Vale').state,this.room('Ridge').state])}
+ }
  listReviews(){
   const rows=[]
   for(const world of ['Vale','Ridge']){
@@ -131,12 +135,15 @@ export class BitQuest extends DurableObject {
    const w=this.room(world),p=Object.values(w.state.players).find(p=>p.pendingReward?.id===id)
    if(!p)continue
    const order=p.pendingReward
+   const worlds=[this.room('Vale').state,this.room('Ridge').state]
    let receipt
    if(action==='approve'){
+    if(order.amount>allowance(worlds))return 'limit'
     try{receipt=await testReceipt(this.settings,order)}catch{return 'unavailable'}
    }
    // Recheck after the signer call. One synchronous save covers both balance and decision.
-   if(!decide(w.state,p,id,action,receipt))return 'stale'
+   const result=decide(w.state,p,id,action,receipt,worlds)
+   if(result!==true)return result==='limit'?'limit':'stale'
    w.dirty=true;this.save(w)
    const c=w.clients.get(p.id)
    if(c){
@@ -153,6 +160,7 @@ export class BitQuest extends DurableObject {
   slot.checking=true;slot.rewardNext=Date.now()+200
   try{
    if(p.pendingReward)throw Error("A withdrawal is already pending review.")
+   if(m.kind==='requestReward'&&m.amount>HOURLY_SATS)throw Error('Maximum 20,000 test sats per request.')
    if(m.kind==='requestReward')return send(ws,await challenge(slot,m,this.settings,false))
    const order=await authorize(slot,m,this.settings)
    if(w.clients.get(p.id)!==c)return

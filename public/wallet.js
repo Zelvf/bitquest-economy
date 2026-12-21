@@ -133,7 +133,7 @@ function payoutPanel({add,text,button,con,go}){
  const min=privateNode?500:1
  text('Available · '+p.mined+' mined test sats. '+(privateNode?'Private Bitcoin Core regtest only.':'Simulation only. No BTC or SOL will move.'))
  if(p.pendingReward)return
- if(!privateNode)text('Submitting reserves your test sats until an admin approves or rejects the request.')
+ if(!privateNode)text('Approvals share a 20,000 test sat limit across both worlds every rolling hour. Submitted sats stay reserved until approval or rejection.')
  if(rewardMode==='disabled'){text('Token verification is unavailable.');return}
  text('Requires at least 1,000,000 BitQuest tokens. '+(practice?'Practice uses a simulated holder. Do not send any funds.':'Devnet tokens only.'))
  if(proof){
@@ -163,7 +163,8 @@ function payoutPanel({add,text,button,con,go}){
  const owner=field('Solana wallet',practice?'Practice holder · 1,000,000 tokens':'')
  owner.disabled=practice
  const btc=field('Bitcoin regtest address · bcrt1q',dest||'')
- const amount=field('Mined test sats · minimum '+min,p.mined)
- amount.type='number';amount.min=min;amount.max=p.mined
+ const max=privateNode?p.mined:Math.min(p.mined,20000)
+ const amount=field('Mined test sats · minimum '+min,max)
+ amount.type='number';amount.min=min;amount.max=max
  button(con,'Review withdrawal',()=>requestPayout({kind:'requestReward',owner:owner.value.trim(),dest:btc.value.trim(),amount:amount.valueAsNumber}),'submit',p.mined<min)
 }

@@ -1,6 +1,6 @@
 const form=(path,label,cls='')=>`<form method="post" action="/${path}"><button class="${cls}">${label}</button></form>`
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-export function page(rows,error=''){
+export function page(rows,error='',budget){
  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
  <title>BitQuest · Payout review</title>
  <style>
@@ -14,9 +14,10 @@ export function page(rows,error=''){
  button{cursor:pointer;background:#ffca64;color:#182421}.quiet{color:#e4ece6;background:#34473f}footer{justify-content:start}
  </style><main><header><b>▦ BITQUEST</b><em>TEST ONLY</em>${rows?form('logout','Sign out','quiet'):''}</header>
  <h1>Payout review</h1><p>Player requests · Simulated rewards only. No BTC is sent.</p>
+ ${budget?`<article><strong>${budget.remaining.toLocaleString('en-US')} of ${budget.limit.toLocaleString('en-US')} test sats available</strong><br><small>Shared across both worlds · Rolling 60 minutes</small></article>`:''}
  ${rows?'<section><h2>'+rows.filter(r=>r.state==='Pending').length+' pending</h2><a style="color:#ffca64" href="/admin">Refresh queue</a></section>'+rows.map(r=>`<article><section><h2>${escape(r.name)} · ${escape(r.world)}</h2><strong>${r.amount.toLocaleString('en-US')} test sats</strong></section>
  <small>${new Date(r.at).toISOString()} · ${escape(r.method)}<br>Regtest destination</small><code>${escape(r.dest)}</code>
- ${r.state==='Pending'?'<footer>'+form('approve/'+r.id,'Approve & sign test')+form('reject/'+r.id,'Reject','quiet')+'</footer>':'<em>'+r.state+'</em>'}
+ ${r.state==='Pending'?'<footer>'+(budget&&r.amount>budget.remaining?'<small>Waiting for hourly allowance</small>':form('approve/'+r.id,'Approve & sign test'))+form('reject/'+r.id,'Reject','quiet')+'</footer>':'<em>'+r.state+'</em>'}
  ${r.ref?'<p>Test signature verified · Simulation reference</p><code>'+r.ref+'</code>':''}</article>`).join('')+
  '<p>Approval uses reserved test sats and a disposable test key. Rejection releases the reservation. Showing the latest 50 decisions per world.</p>':
  `<article><form action="/login" method="post"><label>Admin password<input type="password" name="password" autocomplete="current-password" required maxlength="96"></label><p role="alert">${error}</p><button>Sign in</button></form></article>`}
