@@ -2,7 +2,7 @@
 
 [Play Vale](https://bitquest-economy.opensa.workers.dev/) · [Play Ridge](https://bitquest-economy.opensa.workers.dev/?world=Ridge)
 
-The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game balances. A mint alone cannot enable payouts.
+The live game reads Bitcoin mainnet block height through PublicNode. Transfers are locked, the BitQuest mint is blank, and all existing rewards remain nonredeemable game balances. With the external-wallet policy, receiver, Helius and vault already configured, deploying the actual mint activates eligibility for new mining rewards. A wallet signature is required for each payment.
 
 ## Global pause
 
@@ -40,7 +40,7 @@ No Bitcoin mint exists. A mainnet mint cannot be validated on devnet. Missing or
 
 ## Mainnet boundary
 
-There is no live payout switch. Never paste a private key, seed or RPC password into this repository, the browser game or a chat. A funded address alone cannot sign. A future deployment needs separate recoverable accounts, a new immutable settlement ledger with no test credits carried over, an independently secured spending-limited payout service, fraud controls, reconciliation, fee and reserve policies, and a review of applicable requirements. Keep Bitcoin Core RPC on a private host. Avoid collecting real verification payments.
+The checked-in mint is blank. Never paste a private key, seed or RPC password into this repository, the browser game or a chat. A funded address alone cannot sign. Before launch, review admin access, player account recovery, fraud controls, reserve coverage, fees, monitoring and applicable requirements. Keep Bitcoin Core RPC on a private host. Avoid collecting real verification payments.
 
 ## Try the economy
 
@@ -130,7 +130,7 @@ The public deployment uses worker.js, rules.js, identity.js, rewards.js, message
 
 ### Optional Helius balance lookup
 
-Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Set BITQUEST_MAINNET_MINT in wrangler.jsonc to the public BitQuest SPL mint on Solana mainnet. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. When both mainnet settings are present, the wallet offers an optional read-only check of the 1,000,000 token threshold. It does not prove ownership, request a payment or enable Bitcoin withdrawals.
+Save the HTTPS mainnet endpoint privately as the Worker secret HELIUS_MAINNET_RPC_URL. Set BITQUEST_MAINNET_MINT in wrangler.jsonc to the public BitQuest SPL mint on Solana mainnet. Never include a provider key in that file. Leave BITQUEST_MINT and SOLANA_RPC_URL for devnet only. The lookup alone cannot establish ownership. See external wallet activation below before setting the mint.
 
 ## Mainnet status
 
@@ -153,3 +153,15 @@ Press Escape to select Auto, Low, Medium or High. Auto adjusts the 3D canvas res
 The public browser requests the compact WebSocket stream. The server still owns position, combat, inventory and all rewards. Each 50 ms tick sends movement and changed data. The browser replays recent controls for its camera and interpolates other entities. A reconnect starts from a complete snapshot. Older clients can still receive the original state messages.
 
 With a fresh local game running on 127.0.0.1 port 18771, run `node test/perf.cjs --high --verify` to measure a spawn scene at 1280 × 800 with device scale 2. This checks local movement before a delayed input reaches the server, position reconciliation and the four graphics options. Run `node test/room.cjs` for an eight-connection local room. The reported bandwidth excludes protocol overhead. Results vary by scene, hardware and network.
+
+## External wallet activation
+
+The game Worker uses the external-wallet-v1 policy with mainnet-read-only RPC access. Configure BTC_VAULT_ADDRESS and SOLANA_MAINNET_RECEIVER privately on that Worker. These are public receiving addresses only. The checked-in BITQUEST_MAINNET_MINT is intentionally blank. With Helius and those settings in place, publishing a valid mint enables new mining accrual and the approval flow. Treat mint deployment as a financial launch. Never substitute a sample mint. Rotate any admin password previously shared in chat and test the chosen wallet before launch.
+
+1. Earned balances start at zero for the mint. Previous credits are ineligible. A player can request 2,000 to 20,000 sats to a lowercase native SegWit P2WPKH address. Holds and recently confirmed payments count toward the rolling 60-minute username allowance across both worlds. Usernames are guest identities. They do not prevent one person from using several accounts.
+2. Helius checks the player's finalized token balance against 1,000,000 whole tokens. An admin can decline and release the hold or reserve one confirmed ordinary vault output using its transaction ID and output index. Exclude collectibles. PublicNode checks the output and estimates the fee. A prepared payment returns at least 500 sats change to the vault and has a maximum 500 sat fee.
+3. Only after funding and eligibility checks does the game show a unique memo and an exact 10,000–19,999 lamport nonrefundable transfer. This is a direct payment to the configured receiver, not escrow. The player needs a wallet with memo support. The game verifies the finalized Solana signature, signer, transfer, memo, receiver, amount and token holdings. Do not pay twice. There is no automated refund for SOL.
+4. Approve the verified request to prepare a partially signed Bitcoin transaction (PSBT). Choose one signing method. Download the PSBT for a compatible wallet or use native Bitcoin Send in MetaMask. The Bitcoin URI opens the system handler, which may be a different wallet. It conveys the amount and destination only. Compare the funding outpoint, recipient, amount, fee and change on the wallet device. If these cannot be checked, use a wallet with PSBT support. Never use an Ethereum signature or wrapped BTC.
+5. Sign and broadcast once in the wallet. Enter the resulting Bitcoin transaction ID in the dashboard. Refresh confirmation after one block. The verifier checks the actual transaction, height, reserved input, vault, recipient, amount, change and fee via PublicNode. The dashboard cannot control an independent wallet's coin selection or fees. A mismatch requires manual investigation. Never pay a second time on a failed check.
+
+The SQLite payout table reserves outpoints, proof signatures and payment IDs uniquely. After funding, the request stays reserved through verification and confirmation. A stuck proof, mistaken transaction ID, spent input, fee spike, pause or unavailable RPC can require operator reconciliation. There is no automatic retry of a financial transfer. The treasury is external and the game cannot guarantee liquidity. No funded key belongs in Cloudflare, GitHub, the game or the dashboard.

@@ -59,8 +59,9 @@ function walletPanel({add,text,tags}){
   payoutPanel({add,text,button,con,go})
  }else if(walletTab==='Overview'){
   if(mainnetView()){
-   add('h3',Mining.btc(p.mined)+' · '+p.blocksMined+(p.blocksMined===1?' block':' blocks'))
-   text('Each block adds '+Mining.btc(Mining.block)+'. This game balance has no cash value.')
+   add('h3',Mining.btc(paymentsActive?(p.payable?.[rewardMint]||0):p.mined)+' · '+p.blocksMined+(p.blocksMined===1?' block':' blocks'))
+   if(paymentsActive)text('Available to request · '+Mining.btc(p.payable?.[rewardMint]||0)+'. Earlier game balances are excluded.')
+   else text('Each block adds '+Mining.btc(Mining.block)+'. This game balance has no cash value.')
    button(con,'Withdraw BTC',()=>go('Withdraw'),'tab')
   }else{
   add('h3','₿  '+p.mined+' mined test sats · '+p.blocksMined+' blocks')
@@ -131,6 +132,7 @@ function showOffers(){
  }
 }
 
+let paymentsActive=false,rewardMint='',lastStage
 let rewardMode='disabled',practiceDestination='',proof=null,rewardWaiting=false
 function requestPayout(data){
  if(rewardWaiting)return
@@ -141,6 +143,7 @@ function requestPayout(data){
 function payoutPanel({add,text,button,con,go}){
  if(mainnetView()){
   add('h3','Withdrawal eligibility')
+  if(paymentsActive)return mainnetPanel({add,text,button,con})
   text('You need at least 1,000,000 BitQuest tokens to withdraw.')
   const field=add('label','Solana wallet')
   const address=document.createElement('input')
@@ -203,4 +206,31 @@ function payoutPanel({add,text,button,con,go}){
  const amount=field('Mined test sats · minimum '+min,max)
  amount.type='number';amount.min=min;amount.max=max
  button(con,'Review withdrawal',()=>requestPayout({kind:'requestReward',owner:owner.value.trim(),dest:btc.value.trim(),amount:amount.valueAsNumber}),'submit',p.mined<min)
+}
+
+function mainnetPanel({add,text,button,con}){
+ const row=p.payment,available=p.payable?.[rewardMint]||0
+ text('Available · '+Mining.btc(available)+' · Minimum 0.00002 BTC · Hourly maximum 0.0002 BTC')
+ function field(label){
+  const box=add('label',label),input=document.createElement('input')
+  input.autocomplete='off';input.spellcheck=false;input.style.width='100%';box.append(input)
+  return input
+ }
+ const submit=data=>{send({kind:'payment',...data});$('status').textContent='Checking…'}
+ if(row){
+  text(row.stage+' · '+Mining.btc(row.amount));add('code',row.dest)
+  if(row.txid)add('code',row.txid)
+  if(row.stage==='Verify wallet'){
+   text('Use the verified Solana address below. Send exactly '+(row.lamports/1e9).toFixed(9)+' SOL with the required memo. This transfer and network fees are nonrefundable. A separate BTC wallet approval is still required.')
+   text('From');add('code',row.owner);text('To');add('code',row.receiver);text('Memo');add('code',row.id)
+   text('If your wallet cannot attach a memo, stop. If already sent, retry the same signature. Never pay twice.')
+   const sig=field('Finalized Solana transaction signature')
+   button(con,'Verify transfer',()=>submit({action:'proof',id:row.id,signature:sig.value.trim()}))
+  }
+  if(!['Rejected','Confirmed'].includes(row.stage))return
+ }
+ text('Requires 1,000,000 BitQuest tokens. Eligibility is checked before a small, nonrefundable SOL verification transfer. No payment is needed to request review.')
+ const owner=field('Public Solana address'),dest=field('Native SegWit Bitcoin address (bc1q)'),amount=field('Withdrawal in sats')
+ amount.type='number';amount.min=2000;amount.max=Math.min(20000,available);amount.value=amount.max
+ button(con,'Check holdings and request review',()=>submit({action:'open',owner:owner.value.trim(),dest:dest.value.trim(),amount:amount.valueAsNumber}),'submit',available<2000)
 }

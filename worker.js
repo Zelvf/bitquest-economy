@@ -1,3 +1,4 @@
+import {Payouts,payoutConfig} from './payouts.js'
 import {motionFrame,patch} from './stream.js'
 import {bitcoinHeight,bitcoinStatus,testReceipt} from './bitcoin.js'
 import {mode,challenge,authorize,demoAddress,mainnetRead} from './rewards.js'
@@ -28,6 +29,7 @@ export class BitQuest extends DurableObject {
   super(ctx,env)
   this.settings=env
   this.sql=ctx.storage.sql
+  this.payouts=new Payouts(this)
   this.sql.exec('CREATE TABLE IF NOT EXISTS worlds (name TEXT PRIMARY KEY, body TEXT NOT NULL)')
   this.sql.exec('CREATE TABLE IF NOT EXISTS controls (id INTEGER PRIMARY KEY, paused INTEGER, revision INTEGER)')
   const control=this.sql.exec('SELECT * FROM controls WHERE id=1').toArray()[0]
@@ -118,7 +120,7 @@ export class BitQuest extends DurableObject {
   Object.assign(c,{w,p,compact:m.stream===1,slot:w.active.get(id),lastInput:Date.now()})
   w.clients.set(id,c);w.dirty=true
   this.save(w)
-  send(c.ws,{kind:'welcome',rewardMode:this.readOnly?"mainnet-read-only":mode(this.settings),balanceCheck:!!(this.settings.BITQUEST_MAINNET_MINT&&this.settings.HELIUS_MAINNET_RPC_URL),demoAddress,username:p.username,id,token,world:m.world})
+  send(c.ws,{kind:'welcome',payouts:payoutConfig(this.settings).active,mint:this.settings.BITQUEST_MAINNET_MINT,rewardMode:this.readOnly?"mainnet-read-only":mode(this.settings),balanceCheck:!!(this.settings.BITQUEST_MAINNET_MINT&&this.settings.HELIUS_MAINNET_RPC_URL),demoAddress,username:p.username,id,token,world:m.world})
   this.snapshot(w)
  }
  async checkHoldings(c,m){
@@ -136,8 +138,12 @@ export class BitQuest extends DurableObject {
   }
  }
  // Only available to Workers with a binding to this Durable Object.
+ async payoutAction(action,m){
+  if(!['fund','approve','submit','confirm','reject'].includes(action))return false
+  try{await this.payouts.run(action,m);return true}catch{return false}
+ }
  reviewBudget(){
-  return {paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:!!this.settings.BITQUEST_MAINNET_MINT,limit:HOURLY_SATS}
+  return {payouts:payoutConfig(this.settings),payments:this.payouts.list(),paused:this.paused,revision:this.revision,readOnly:this.readOnly,mint:!!this.settings.BITQUEST_MAINNET_MINT,limit:HOURLY_SATS}
  }
  listReviews(){
   const rows=[],worlds=[this.room('Vale').state,this.room('Ridge').state]
@@ -205,6 +211,13 @@ export class BitQuest extends DurableObject {
   const {p,w,slot}=c
   if(this.readOnly&&(['requestReward','checkReward'].includes(m.kind)||(m.kind==='economy'&&['deposit','withdraw'].includes(m.action))))
    return send(c.ws,{kind:m.kind==='economy'?'result':'rewardError',text:'Mainnet transfers locked. No payment required.'})
+  if(m.kind==='payment'){
+   if(c.busy||now<(c.payNext||0))return send(c.ws,{kind:'payment',text:'Please wait before retrying.'})
+   if(!['open','proof'].includes(m.action))return
+   c.busy=true;c.payNext=now+5000
+   return void this.payouts.run(m.action,m,c).then(stage=>send(c.ws,{kind:'payment',text:stage}),
+    ()=>send(c.ws,{kind:'payment',text:'Unable to verify. Check the request and retry later. Do not send another transfer.'})).finally(()=>{c.busy=false})
+  }
   if(m.kind==='bitcoin'){
    if(!this.statusJob||now>=this.refreshAt){
     this.refreshAt=now+60000
@@ -246,8 +259,16 @@ export class BitQuest extends DurableObject {
   }
  }
  act(c,action){
+  const before=c.p.blocksMined
   const text=c.w.apply(c.p,action)
-  if(text?.startsWith('Bitcoin ore ·')){c.w.dirty=true;this.save(c.w)}
+  if(text?.startsWith('Bitcoin ore ·')){
+   if(c.p.blocksMined===before+1&&payoutConfig(this.settings).active){
+    const mint=this.settings.BITQUEST_MAINNET_MINT
+    c.p.payable??={}
+    c.p.payable[mint]=(c.p.payable[mint]||0)+Mining.block
+   }
+   c.w.dirty=true;this.save(c.w)
+  }
   if(text){this.snapshot(c.w,c);send(c.ws,{kind:'notice',text})}
  }
  tick(){

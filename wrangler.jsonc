@@ -1,6 +1,6 @@
 {
  "name":"bitquest-economy",
- "vars":{"REWARD_MODE":"mainnet-read-only","BITQUEST_MAINNET_MINT":"","BITQUEST_MINT":"","DEVNET_RECEIVER":""},
+ "vars":{"REWARD_MODE":"mainnet-read-only","PAYOUT_POLICY":"external-wallet-v1","BITQUEST_MAINNET_MINT":"","BITQUEST_MINT":"","DEVNET_RECEIVER":""},
  "main":"worker.js",
  "compatibility_date":"2026-06-01",
  "compatibility_flags":["fetch_redirect_error"],

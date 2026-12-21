@@ -46,6 +46,20 @@ export class Review extends DurableObject {
   if(req.method==='POST'&&path==='/logout'){await store.delete('session');return redirect('')}
   const game=this.env.GAME.get(this.env.GAME.idFromName('bitquest-economy-v1'))
   if(req.method==='GET'&&path==='/admin')return reply(page(await game.listReviews(),'',await game.reviewBudget()))
+  const download=/^\/transaction\/(BTC-[a-f0-9-]{36})$/.exec(path)
+  if(req.method==='GET'&&download){
+   const budget=await game.reviewBudget()
+   const row=budget.payments.find(r=>r.id===download[1])
+   if(!budget.payouts.active||budget.paused||!row?.psbt)return reply('Unavailable',409)
+   return new Response(Uint8Array.from(atob(row.psbt),c=>c.charCodeAt(0)),{headers:{...headers,
+    'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+download[1]+'.psbt"'}})
+  }
+  const payment=/^\/payment\/(fund|approve|reject|submit|confirm)\/(BTC-[a-f0-9-]{36})$/.exec(path)
+  if(req.method==='POST'&&payment){
+   const data=new URLSearchParams(await req.text()),n=data.get('index')
+   const ok=await game.payoutAction(payment[1],{id:payment[2],txid:data.get('txid'),index:/^\d+$/.test(n)?Number(n):-1})
+   return ok?redirect():reply('No change. Check eligibility, funding and confirmation status. Never repeat a wallet payment. <a href="/admin">Refresh</a>',409)
+  }
   const control=/^\/(pause|resume)\/(\d+)$/.exec(path)
   if(req.method==='POST'&&control){
    if(await game.setPaused(control[1]==='pause',Number(control[2])))return redirect()

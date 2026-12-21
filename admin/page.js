@@ -1,3 +1,4 @@
+import {signing} from './signing.js'
 const form=(path,label,cls='')=>`<form method="post" action="/${path}"><button class="${cls}">${label}</button></form>`
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export function page(rows,error='',budget){
@@ -17,7 +18,8 @@ export function page(rows,error='',budget){
  ${budget?`<article><section><h2>${budget.paused?'Paused':'Running'}</h2>${form((budget.paused?'resume/':'pause/')+budget.revision,budget.paused?'Resume game':'Pause game')}</section>
  <small>Vale and Ridge · Pausing saves both worlds and disconnects everyone. Players can refresh after you resume.</small></article>`:''}
  <h2>Player requests</h2>
- ${budget?.readOnly?`<p>Bitcoin mainnet · Read only. Transfers locked. BitQuest mint ${budget.mint?'configured':'pending'}.</p><p>Per player · 0.0002 BTC (20,000 sats) per rolling hour across both worlds</p><small>Earlier simulation requests can only be rejected and returned to the game balance.</small>`:''}
+ ${signing(budget)}
+ ${budget?.readOnly&&!budget?.payouts?.active?`<p>Bitcoin mainnet · Read only. Transfers locked. BitQuest mint ${budget.mint?'configured':'pending'}.</p><p>Per player · 0.0002 BTC (20,000 sats) per rolling hour across both worlds</p><small>Earlier simulation requests can only be rejected and returned to the game balance.</small>`:''}
  ${budget&&!budget.readOnly?`<article><strong>${budget.limit.toLocaleString('en-US')} test sats per player</strong><br><small>Per player across both worlds · Rolling 60 minutes</small></article>`:''}
  ${rows?'<section><h2>'+rows.filter(r=>r.state==='Pending').length+' pending</h2><a style="color:#ffca64" href="/admin">Refresh queue</a></section>'+rows.map(r=>`<article><section><h2>${escape(r.name)} · ${escape(r.world)}</h2><strong>${r.amount.toLocaleString('en-US')} test sats</strong></section>
  ${!budget?.readOnly&&r.remaining!==undefined?'<p>'+r.remaining.toLocaleString('en-US')+' of 20,000 available for this player</p>':''}

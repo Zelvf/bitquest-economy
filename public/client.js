@@ -32,6 +32,11 @@ socket.onmessage=e=>{
   if(menu==='wallet')$('status').textContent='PublicNode · '+(s.height?'mainnet block '+s.height:'unavailable')+(mainnetView()?' · Read only':' · Test signer '+(s.testSigned?'verified':'unavailable')+' · No broadcast')
   return
  }
+ if(s.kind==='payment'){
+  if(menu==='wallet')show('wallet',s.text)
+  else notify(s.text)
+  return
+ }
  if(s.kind==='holdings'){if(menu==='wallet')$('status').textContent=s.text;return}
  if(s.kind==='name'){
   $('start').hidden=false;$('nameError').textContent=s.error;$('username').focus();return
@@ -50,8 +55,8 @@ socket.onmessage=e=>{
  if(s.kind==='chatError')return receiveChat({text:'Wait one second between messages. Limit 160 characters.'})
  if(s.kind==='inventory')return bagReply(s)
  if(s.kind==='welcome'){
- $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
- $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':mainnetView()?'GAME BALANCE · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
+ $('start').hidden=true;connected=true;privateNode=!!s.lab;balanceCheck=!!s.balanceCheck;paymentsActive=s.payouts===true;rewardMint=s.mint;rewardMode=s.rewardMode;practiceDestination=s.demoAddress
+ $('mode').textContent=privateNode?'REGTEST · TEST SATS ONLY':paymentsActive?'MINING REWARDS':mainnetView()?'GAME BALANCE · NO CASH VALUE':'SIMULATION · NO CASH VALUE'
  try{sessionStorage.setItem(key,s.token);const old=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify([...new Set([...old,s.token])].slice(-8)))}catch{}
  return
  }
@@ -100,6 +105,8 @@ socket.onmessage=e=>{
  }
  if(!ready&&!privateNode)walletInfo={outside:p.outside??100000}
  syncCamera(s)
+ if(menu==='wallet'&&walletTab==='Withdraw'&&paymentsActive&&lastStage!==p.payment?.stage)show('wallet')
+ lastStage=p.payment?.stage
  if(oldRev!==p.packRev&&menu==='bag')updateBag()
  ready=true
 }

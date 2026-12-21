@@ -16,6 +16,12 @@ async function test(){
  assert.match(await p.innerText('body'),/Refresh queue/)
  assert.match(await p.innerText('body'),/20,000 sats/)
  assert.match(await p.innerText('body'),/Transfers locked/)
+ assert.match(await p.innerText('body'),/Bitcoin · External signing/)
+ assert.match(await p.innerText('body'),/Minimum 2,000 sats · Maximum fee 500 sats/)
+ if(origin.startsWith('https:'))assert.match(await p.innerText('body'),/Vault configured · Mint pending/)
+ const fake='BTC-00000000-0000-0000-0000-000000000000'
+ assert.equal((await p.request.get(origin+'/transaction/'+fake)).status(),409)
+ assert.equal((await p.request.post(origin+'/payment/approve/'+fake,{headers:{Origin:origin},data:'test'})).status(),409)
  assert.match(await p.innerText('body'),/Pause game|Resume game/)
  const action='/reject/BQ-00000000-0000-0000-0000-000000000000'
  const post=async source=>(await p.request.post(origin+action,{headers:{Origin:source},data:'test'})).status()

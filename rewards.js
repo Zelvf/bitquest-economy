@@ -86,19 +86,8 @@ export async function authorize(slot,m,env,request=fetch){
  const c=slot.challenge
  requireThat(c&&m.nonce===c.nonce&&c.expires>Date.now()&&c.id===slot.p.id&&mode(env)===c.method,'Request expired or already used')
  if(c.method==='devnet'){
-  let ok=false
-  try{ok=typeof m.signature==='string'&&m.signature.length<=88&&bs58.decode(m.signature).length===64}catch{}
-  requireThat(ok,'Enter the devnet transaction signature')
   await checkNet(env,request)
-  const tx=await rpc(env,request,'getTransaction',[m.signature,{encoding:'jsonParsed',commitment:'finalized',maxSupportedTransactionVersion:0}])
-  requireThat(tx?.meta?.err===null&&tx.transaction.signatures[0]===m.signature&&Number.isSafeInteger(tx.slot),'Waiting for a successful finalized devnet transfer')
-  const {accountKeys:keys,instructions:ix}=tx.transaction.message
-  const receiver=keys.findIndex(k=>k.pubkey===c.receiver)
-  const paid=ix.filter(i=>i.programId===system&&i.parsed?.type==='transfer'&&i.parsed.info.source===c.owner&&i.parsed.info.destination===c.receiver&&i.parsed.info.lamports===c.lamports)
-  const memos=ix.filter(i=>i.programId===memo)
-  requireThat(receiver>=0&&keys.some(k=>k.pubkey===c.owner&&k.signer===true)&&paid.length===1&&memos.length===1&&matchesMemo(memos[0],c.ref)&&
-   Number.isSafeInteger(tx.meta.postBalances[receiver])&&Number.isSafeInteger(tx.meta.preBalances[receiver])&&tx.meta.postBalances[receiver]-tx.meta.preBalances[receiver]===c.lamports,'Transfer sender, amount, destination or memo did not match')
-  await holdings(c.owner,env,request,tx.slot)
+  await verifyTransfer(c,m,env,request)
  }else requireThat(m.practice===true,'Confirm the simulation')
  requireThat(slot.challenge===c&&c.expires>Date.now()&&slot.p.mined>=c.amount,'Balance or request changed')
  delete slot.challenge
@@ -124,4 +113,31 @@ export async function mainnetRead(env,owner,request=fetch){
  }
  await holdings(owner,config,request)
  return {network:'mainnet-beta',meetsMinimum:true}
+}
+
+async function verifyTransfer(c,m,env,request){
+  let ok=false
+  try{ok=typeof m.signature==='string'&&m.signature.length<=88&&bs58.decode(m.signature).length===64}catch{}
+  requireThat(ok,'Enter the Solana transaction signature')
+  const tx=await rpc(env,request,'getTransaction',[m.signature,{encoding:'jsonParsed',commitment:'finalized',maxSupportedTransactionVersion:0}])
+  requireThat(tx?.meta?.err===null&&tx.transaction.signatures[0]===m.signature&&Number.isSafeInteger(tx.slot),'Waiting for a successful finalized Solana transfer')
+  const {accountKeys:keys,instructions:ix}=tx.transaction.message
+  const receiver=keys.findIndex(k=>k.pubkey===c.receiver)
+  const paid=ix.filter(i=>i.programId===system&&i.parsed?.type==='transfer'&&i.parsed.info.source===c.owner&&i.parsed.info.destination===c.receiver&&i.parsed.info.lamports===c.lamports)
+  const memos=ix.filter(i=>i.programId===memo)
+  requireThat(receiver>=0&&keys.some(k=>k.pubkey===c.owner&&k.signer===true)&&paid.length===1&&memos.length===1&&matchesMemo(memos[0],c.ref)&&
+   Number.isSafeInteger(tx.meta.postBalances[receiver])&&Number.isSafeInteger(tx.meta.preBalances[receiver])&&tx.meta.postBalances[receiver]-tx.meta.preBalances[receiver]===c.lamports,'Transfer sender, amount, destination or memo did not match')
+  await holdings(c.owner,env,request,tx.slot)
+
+}
+export async function verifyMainnetProof(env,row,signature,request=fetch){
+ requireThat(row.mint===env.BITQUEST_MAINNET_MINT&&row.receiver===env.SOLANA_MAINNET_RECEIVER&&row.owner!==row.receiver,'Proof configuration changed')
+ await mainnetRead(env,row.owner,request)
+ await verifyTransfer({...row,ref:row.id},{signature},{SOLANA_RPC_URL:env.HELIUS_MAINNET_RPC_URL,BITQUEST_MINT:row.mint},request)
+}
+export function validMintConfig(env){
+ try{
+  pubkey(env.BITQUEST_MAINNET_MINT);pubkey(env.SOLANA_MAINNET_RECEIVER)
+  return env.BITQUEST_MAINNET_MINT!==env.SOLANA_MAINNET_RECEIVER&&env.HELIUS_MAINNET_RPC_URL?.startsWith('https://mainnet.helius-rpc.com/')===true
+ }catch{return false}
 }

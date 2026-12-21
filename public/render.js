@@ -356,8 +356,8 @@ function ui(){
  rect(22,174,211,30,plank,2);label('ARMOR  '+((p.gear.helm?20:0)+(p.gear.vest?35:0))+'%   SEEDS  '+inv.seeds,36,189,13,'#8de5bf')
  rect(w-172,22,149,65,plank,9,'#ffffff52');label(privateNode?'V  Regtest':mainnetView()?'V  Wallet':'V  Simulator',w-96,71,12,muted,'center');coin(w-148,46);label(coins,w-125,46,coins>999?13:18,gold);label(mainnetView()?'credits':'sats',w-37,47,13,cream,'right');
  rect(w-207,93,184,mainnetView()?48:30,plank)
- label(mainnetView()?Mining.btc(p.mined):'₿ '+p.mined+' mined test sats',w-115,108,14,gold,'center')
- if(mainnetView())label('Game balance · No cash value',w-115,129,10,cream,'center')
+ label(paymentsActive?Mining.btc(p.payable?.[rewardMint]||0):mainnetView()?Mining.btc(p.mined):'₿ '+p.mined+' mined test sats',w-115,108,14,gold,'center')
+ if(mainnetView())label(paymentsActive?'Eligible rewards':'Game balance · No cash value',w-115,129,10,cream,'center')
  let [q,count]=quest();rect(22,101,211,62,'#132339d6',8);rect(22,111,3,42,gold,2);label(privateNode?'REGTEST QUEST':mainnetView()?'QUEST':'SIM QUEST',37,119,11,gold,'left',850);label(q,37,144,14);label(count,218,144,13,gold,'right');
  if(keys.Tab){
   rect(m-115,100,230,30+22*peers.length,plank)
