@@ -1,41 +1,153 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/icon.svg"><title>BitQuest</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BitQuest · Play in your browser</title>
+<meta name="description" content="A browser remake of the original BitQuest with in-game mining rewards.">
+<link rel="icon" href="/icon.svg">
+<script src="/landing.js"></script>
+<link rel="preload" as="image" href="/frontier.webp">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#80d4ed;color:#fff8e3;font:600 15px monospace;overflow:hidden;user-select:none}#view,#hud{position:fixed;inset:0;width:100%;height:100%}#hud{pointer-events:none}#view{cursor:crosshair}#veil{display:none;position:fixed;inset:0;background:#0b192c80;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
-article{background:#172439;border:2px solid #50607a;padding:25px;width:min(460px,94vw);box-shadow:0 8px #0d1625;max-height:93vh;overflow:auto;border-radius:12px}h1{font:900 29px system-ui;letter-spacing:-1px;margin:5px 0 12px}small{color:#ffce66;font-weight:800;letter-spacing:2px}p{font-size:14px;line-height:1.6;color:#c9d6e5}button{cursor:pointer;background:#30445c;color:white;padding:13px 14px;border:0;border-radius:6px;width:100%;margin:4px 0;font:700 15px system-ui;text-align:left}button:hover{background:#42627a}button:disabled{opacity:.46;cursor:default}b{float:right;color:#ffd473}#close{background:#ffca5b;color:#1a2539;text-align:center;margin-top:15px}#status{color:#64e8bf;font-size:14px;margin-top:10px}#fail{position:fixed;top:45%;width:100%;text-align:center;color:#192539}
-article,button{border-radius:2px}article{background:#182432;border:3px solid #8c805e;box-shadow:0 0 0 4px #111a24,inset 0 0 0 3px #273b46}button{border-bottom:3px solid #0e1b29}h1,small{font-family:monospace}code{overflow-wrap:anywhere;user-select:text;color:#ffdf91}section p{margin:10px 0}#status{overflow-wrap:anywhere;user-select:text}article{scrollbar-color:#96743a #142438}
-article{width:min(525px,94vw);padding:21px 24px;border-color:#6c856c;box-shadow:0 0 0 4px #111a24,inset 0 0 0 3px #213b46}
-button{padding:10px 14px;font-size:14px;background:#2c4656}
-button:disabled{opacity:.67}article small{color:#82eace}button:hover{background:#405e6c}
-.row{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.row span{background:#233949;padding:7px 9px;font:600 13px monospace;color:#fcebc7;border-bottom:2px solid #456074}
-#content hr{border:0;border-top:1px solid #566976}#content code{font-size:12px}
-#status{font-size:14px;min-height:18px}#fail{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:20;padding:12px;font-weight:900;cursor:pointer;background:#ffdc86;color:#182432;text-align:center}#fail:empty{display:none}
-
-.balances,.nav{display:flex;gap:6px;margin-bottom:10px}.balances div,.nav button{flex:1;min-width:0}.balances div{background:#10202c;border-left:3px solid #698681;padding:10px}.balances span,.entry div{color:#a2b9cb;font-size:12px}.balances strong{display:block;font-size:20px;color:#ffd473;margin-top:6px}.nav button{text-align:center;padding:9px 2px;font:700 13px monospace}.nav .selected,.submit:hover{background:#75e3c3;color:#122b34}label{display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-size:14px}input,select{width:42%;box-sizing:border-box;background:#101e2b;border:1px solid #597886;color:#ffdf91;padding:8px;font:700 15px monospace}h3{color:#81deca;font-size:14px;margin:16px 0 6px}.entry{padding:10px 0;border-top:1px solid #354855;font-size:14px}.entry div{margin:4px 0}summary{cursor:pointer;color:#ffd473}details img{display:block;width:130px;margin:10px auto}#status:not(:empty){position:sticky;bottom:0;background:#122b34;padding:10px}article{max-height:90vh;box-sizing:border-box}
-article.bag{width:min(842px,98vw);--sz:clamp(32px,5.7vw,53px)}
-.sheet,.craftRow,.craftLine,.packRow,.gearRow,.composer,.mute{display:flex;gap:4px}
-.sheet{gap:20px}.mainPack{flex:1}.craftRow{justify-content:space-between;gap:16px}.craftRow>div:first-child{max-width:175px}
-.grid{display:grid;grid-template-columns:repeat(2,var(--sz));gap:4px}.grid.big{grid-template-columns:repeat(3,var(--sz))}
-.craftLine{align-items:center;gap:10px}.arrow{color:#ffca5b;font-size:20px}.out{position:relative}.out div{position:absolute;width:86px;left:-16px;text-align:center;font-size:11px;color:#ffdb88;margin-top:4px}
-button.cell,.carry{position:relative;display:grid;place-items:center;width:var(--sz);height:var(--sz);padding:0;flex:none;font:700 11px monospace;color:#91acb4;background:#10212e;border:2px solid #385363;box-shadow:inset 0 3px #071722;margin:0}
-.cell:hover,.cell.trail{border-color:#ffda79;background:#3a5262}.cell *,.carry{pointer-events:none}.out .cell{border-color:#86e3c1}
-.sprite{width:75%;height:75%;image-rendering:pixelated}.amount{position:absolute;right:3px;bottom:0;color:#fff;font:900 15px monospace;text-shadow:1px 2px 1px #121924}
-.packRow{margin-top:4px}.belt{border-top:2px solid #49606b;padding-top:9px;margin-top:10px}.belt button{background:#293d47}
-.carry{position:fixed;z-index:9;--sz:44px;background:#192f41b0}.carry[hidden],.carry:empty{display:none}
-.sheet p{font-size:12px;line-height:1.4}.book{border-left:1px solid #486070;padding-left:16px;flex:1}
-.recipe{margin:2px 0;padding:6px 10px;font:700 14px monospace}.recipe div{font:11px/1.4 monospace;color:#bce7de}.book h3,.craftRow h3{margin-top:4px}
-.feed{position:fixed;bottom:112px;left:18px;width:min(380px,40vw);pointer-events:none}.line{background:#0e1c28da;color:#fff;padding:6px 10px;overflow-wrap:anywhere;font:14px/1.35 monospace}.line strong{color:#88eecd}.transcript{height: min(32vh,260px);overflow:auto;background:#10212d}.composer input{flex:1;margin:6px 0}.composer button,.mute button{width:auto}.mute{flex-wrap:wrap}.mute button{font:12px monospace;padding:6px}
-@media(max-width:710px){.sheet{display:block}.book{border:0;padding:0}.bag{padding:12px}.craftRow{flex-wrap:wrap}}
-article.bag .book{max-height:min(56vh,484px);overflow:auto;padding-right:6px}
-article.bag #close{position:sticky;bottom:0;margin-top:6px}article.bag #status{bottom:48px}
-article.bag .mainPack{flex:0 0 calc(9 * var(--sz) + 32px)}article.bag .book p{margin:6px 0}
-@media(max-height:780px){article.bag{--sz:min(5.3vw,46px);padding-top:12px;padding-bottom:12px}.bag h1{font-size:23px}.sheet p{margin:6px 0}}
-#start:not([hidden]){position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#19324744,#102136bb),repeating-linear-gradient(90deg,#35556a 0 62px,#385a70 62px 124px);z-index:15}
-#joinGame{width:min(400px,90vw);background:#172937;padding:32px;border:3px solid #688677;box-shadow:0 9px #0c1a26}
-#joinGame h1{font:900 40px monospace;letter-spacing:1px;color:#ffce68;margin:10px 0 24px}
-#joinGame input{display:block;width:100%;padding:13px;margin:10px 0;color:white}
-#joinGame button{background:#ffc95f;color:#162434;text-align:center;padding:13px}
-#joinGame a{display:block;color:#a4e8db;text-align:center;margin-top:18px;font-size:14px}#nameError{color:#ffab88}
+*{box-sizing:border-box}
+html{background:#041026;color:#fff9ec;font-family:system-ui,sans-serif}
+body{margin:0}
+.scene{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;background:#041026;--edge:clamp(25px,6.4vw,150px)}
+.scene:before,.scene:after{content:"";position:absolute;inset:0;z-index:-2;background:url(/frontier.webp) center center/cover no-repeat}
+.scene:after{z-index:-1;background:linear-gradient(180deg,#03112596,transparent 20%,transparent 80%,#03102469),linear-gradient(90deg,#020d23aa,#04102680 32%,transparent 64%)}
+header,nav,a,.tag{display:flex;align-items:center}
+header{justify-content:space-between;padding:clamp(22px,4.4vh,56px) var(--edge)}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:3px solid #fff;outline-offset:8px}
+.brand{gap:11px;font:bold 23px/1 monospace;letter-spacing:1px;text-shadow:0 3px #091228}
+.brand svg{width:39px;height:42px;filter:drop-shadow(0 3px 0 #091228)}
+nav{gap:26px;text-shadow:0 2px 6px #060a20}
+nav a{gap:10px;font-size:16px;font-weight:700;filter:drop-shadow(0 2px 2px #07102980)}
+nav svg{width:22px;height:22px}
+nav a:hover{color:#ffcb5b}
+nav a+a{border-left:1px solid #ffffff69;padding-left:25px}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:4vh var(--edge) 14vh}
+.tag{gap:13px;color:#ffd58b;font:800 clamp(12px,1vw,17px)/1.5 monospace;letter-spacing:.19em;text-transform:uppercase;text-shadow:0 2px 5px #000}
+.tag svg{width:24px;height:21px}
+h1{margin:22px 0 0;width:min(51vw,930px);line-height:0}
+h1 svg{width:100%;overflow:visible;filter:drop-shadow(0 6px 0 #060f20)}
+p{max-width:min(39vw,560px);font-size:clamp(18px,1.62vw,29px);line-height:1.55;font-weight:500;color:#e5ecf5;text-shadow:0 2px 7px #000;margin:clamp(22px,3vh,40px) 0 clamp(30px,4.7vh,54px);text-wrap:balance}
+#playNow{display:inline-flex;justify-content:center;gap:19px;background:#ffbf3e;color:#301906;font:1000 clamp(20px,1.55vw,26px)/1.2 monospace;letter-spacing:.055em;text-transform:uppercase;padding:20px 42px 24px;box-shadow:inset 0 5px #ffe295,inset 5px 0 #ffdb78,inset -5px 0 #e48919,inset 0 -7px #c47114,0 0 0 5px #110f18,0 8px 0 5px #110f18;transition:transform .13s,filter .13s;margin-left:5px}
+#playNow:hover{filter:brightness(1.1);transform:translateY(-3px)}
+#playNow:active{transform:translateY(4px)}
+#playNow svg{width:19px}
+@media(min-aspect-ratio:21/10){.scene:before{background-position:50% 44%}}
+@media(max-aspect-ratio:3/2){.scene:before{background-position:76% center}.scene:after{background:linear-gradient(180deg,#031125aa,transparent 21%),linear-gradient(90deg,#041128d9,#04112888 40%,transparent 70%)}}
+@media(max-aspect-ratio:11/10),(max-width:680px) and (orientation:portrait){
+.scene:before{bottom:auto;height:63%;background-position:88% center}
+.scene:after{background:linear-gradient(to bottom,#020c23af,transparent 14%,transparent 40%,#041026 63%)}
+main{justify-content:flex-end;align-items:center;text-align:center;padding:36svh 24px 7svh}
+h1{width:min(86vw,590px);margin-top:14px}
+p{max-width:420px;font-size:clamp(16px,4.3vw,20px);margin:18px 0 26px}
+#playNow{margin:0;padding:16px 34px 20px}
+.brand{font-size:18px;gap:7px}.brand svg{width:30px;height:33px}
+nav{gap:15px}nav a+a{padding-left:15px}nav a{font-size:15px;gap:6px}nav svg{width:19px}
+}
+@media(max-height:520px) and (orientation:landscape){header{padding-block:12px}.brand svg{height:30px}main{padding-block:15px 32px}h1{margin-top:10px;width:45vw}p{font-size:15px;margin:14px 0 18px;max-width:46vw}#playNow{padding:13px 25px 16px;font-size:17px}.tag{font-size:10px}}
+.down{position:absolute;left:50%;bottom:3vh;transform:translateX(-50%);padding:10px;color:#fff1cf}
+.down:hover{color:#ffc249}
+#story{background:linear-gradient(#041026,#0b1a2c 36%,#071425);padding:clamp(70px,8vw,140px) 6.4vw 60px}
+.story-wrap{max-width:1180px;margin:auto}
+#story h2,#story h3{font-family:monospace;font-weight:1000;line-height:1.1;letter-spacing:-.055em;text-wrap:balance;margin:18px 0 26px}
+#story h2{font-size:clamp(42px,5.7vw,88px);text-transform:uppercase}
+#story h2 span{color:#ffbf3e}
+#story h3{font-size:clamp(26px,2.7vw,42px)}
+#story p{max-width:none;line-height:1.75;text-shadow:none;text-wrap:pretty;margin:0 0 1em;font-size:clamp(16px,1.35vw,20px);font-weight:400;color:#c3d3e5}
+#story .lead{font-size:clamp(20px,1.85vw,29px);max-width:48em;color:#f7f0dd;line-height:1.55}
+.chapters{display:grid;grid-template-columns:1fr 1fr;gap:6vw;margin:46px 0}
+.chapter{border-top:2px solid #2c4159;padding-top:28px}
+.plate{display:block;width:100%;height:auto;box-shadow:0 0 0 4px #253a50,0 10px #040e1f}
+.tale{max-width:820px;margin:clamp(44px,6vw,90px) auto}
+#story .tale h3{font-size:clamp(32px,4vw,56px)}
+#story .notice{border-left:3px solid #ffbf3e;padding:6px 0 6px 20px;color:#ffdda2;font-size:16px}
+.links{display:flex;gap:30px;align-items:center;margin-top:34px;font:bold 17px monospace}
+.links a{padding:14px 0;color:#ffe3af}
+.links a:first-child{background:#ffbe3f;box-shadow:0 5px #a95710;color:#221706;padding:14px 26px}
+.links a:hover{filter:brightness(1.2);text-decoration:underline}
+@media(max-width:760px){.chapters{grid-template-columns:1fr;gap:24px;margin:28px 0}.down{bottom:0}.links{gap:18px;font-size:15px}.links a:first-child{padding-inline:16px}}
+@media(max-width:370px){nav{gap:8px}nav a+a{padding-left:8px}nav svg{display:none}.brand{font-size:16px}}
+@media(max-height:520px){.down{display:none}}
 </style>
-<canvas id="view"></canvas><canvas id="hud"></canvas><div id="fail" role="status"></div><div id="veil"><article><small>BITQUEST &nbsp; / &nbsp; <span id="mode">GAME WALLET</span></small><h1 id="title"></h1><section id="content"></section><div id="status"></div><button id="close">Return to valley</button></article></div>
-<div id="start" hidden><form id="joinGame"><small>MULTIPLAYER</small><h1>BITQUEST</h1><label for="username">Choose a username</label><input id="username" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="nameError" role="alert"></p><button>Play →</button><a href="/docs" target="_blank" rel="noopener">Mining &amp; rewards guide ↗</a></form></div>
-<script src="mining.js"></script><script src="terrain.js"></script><script src="render.js"></script><script src="wallet.js"></script><script src="pack.js"></script><script src="panels.js"></script><script src="movement.js"></script><script src="motion.js"></script><script src="client.js"></script></html>
+</head>
+<body>
+<div class="scene">
+<header>
+<a href="/" class="brand" aria-label="BitQuest home">
+<svg viewBox="0 0 36 40" aria-hidden="true"><path fill="#ffdb86" d="M0 10 18 0 36 10 18 20Z"/><path fill="#ffad2d" d="M0 10 18 20V40L0 30Z"/><path fill="#c66a13" d="M18 20 36 10V30L18 40Z"/><path fill="#ffaf33" d="m9 10 9-5 9 5-9 5Z"/><path fill="#ffdf8e" d="M22 23 32 17V27L22 33Z"/><path fill="#fff1bb" d="M4 17 14 23V33L4 27Z"/></svg>BITQUEST</a>
+<nav aria-label="Resources">
+<a href="#story">Story</a>
+<a href="/docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>Docs</a>
+</nav>
+</header>
+<main>
+<div class="tag"><svg viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M8 0h8v2h2v6h-2v2H8V8H6V2h2zM6 12h12v2h2v6H4v-6h2zM0 5h4v5H0zm20 0h4v5h-4zM0 13h3v2H2v4H0zm21 0h3v6h-2v-4h-1z"/></svg>Multiplayer survival</div>
+<h1 aria-label="BitQuest">
+<svg viewBox="-0.5 -0.5 63 12" aria-hidden="true">
+<defs>
+<linearGradient id="stone" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff6db"/><stop offset=".5" stop-color="#ebdfc9"/><stop offset="1" stop-color="#c8bca9"/></linearGradient>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffec98"/><stop offset=".5" stop-color="#ffca3b"/><stop offset=".5" stop-color="#ffad22"/><stop offset="1" stop-color="#ed8412"/></linearGradient>
+<path id="bit" fill-rule="evenodd" d="M0 0H6V1H7V4H6V5H7V8H6V9H0ZM2.5 2V3.6H4.5V2ZM2.5 5.4V7H4.5V5.4ZM8 0H13V2H11.75V7H13V9H8V7H9.25V2H8ZM14 0H21V2.3H18.75V9H16.25V2.3H14Z"/>
+<path id="quest" fill-rule="evenodd" d="M23 0H29V1H30V8H29V9H30V10H27V9H23V8H22V1H23ZM24.5 2V7H26V6H27.5V2ZM31 0H33.5V7H35.5V0H38V8H37V9H32V8H31ZM39 0H46V2H41.5V3.5H45V5.5H41.5V7H46V9H39ZM48 0H54V2H49.5V3.5H53V4.5H54V8H53V9H47V7H51.5V5.5H48V4.5H47V1H48ZM55 0H62V2.3H59.75V9H57.25V2.3H55Z"/>
+</defs>
+<g stroke="#0b101d" stroke-width=".85"><use href="#bit" y="1"/><use href="#quest" y="1"/><use href="#bit"/><use href="#quest"/></g>
+<use href="#bit" fill="#75665a" y=".87"/><use href="#quest" fill="#98421a" y=".87"/>
+<use href="#bit" fill="url(#stone)"/><use href="#quest" fill="url(#gold)"/>
+</svg></h1>
+<p>A browser remake of the original BitQuest with in-game mining rewards.</p>
+<a id="playNow" href="/game"><svg viewBox="0 0 16 18" fill="currentColor" aria-hidden="true"><path d="M0 0h4v2h3v2h3v2h3v2h3v2h-3v2h-3v2H7v2H4v2H0Z"/></svg>Play Now</a>
+</main>
+<a class="down" href="#story" aria-label="Read the BitQuest story"><svg width="26" height="16" viewBox="0 0 26 16" fill="currentColor" aria-hidden="true"><path d="M1 0h4v4h4v4h8V4h4V0h4v8h-4v4h-4v4H9v-4H5V8H1Z"/></svg></a>
+</div>
+<section id="story" aria-labelledby="story-title">
+<div class="story-wrap">
+<div class="tag">The BitQuest story</div>
+<h2 id="story-title">From the old server<br>to <span>Vale &amp; Ridge</span></h2>
+<p class="lead">In 2014, a group of Minecraft players could walk into the wilderness, fight a monster and bring a fraction of a bitcoin back to town. Their server was called BitQuest.</p>
+<div class="chapters">
+<div class="chapter">
+<div class="tag">2014 — 2019</div>
+<h3>The first BitQuest</h3>
+<p>The original Minecraft server gave players a common currency called the bit. One bit was worth one millionth of a bitcoin. Players could earn bits hunting monsters, trade with each other and transfer funds from an outside wallet.</p>
+<p>A player who spent the evening underground could supply someone building a house above it. A hunter could spend a bounty on supplies for the next expedition. The economy gave two strangers a reason to meet back in town.</p>
+<p>The original team decided to close the server in the summer of 2019. That chapter of BitQuest ended there.</p>
+</div>
+<div class="chapter">
+<div class="tag">The browser remake</div>
+<h3>A new home for the idea</h3>
+<p>This independent remake brings the shared survival world into your browser. Choose a name and set out from camp with a Sunpick. You can bring friends straight into your world with an invite link. No Minecraft purchase or launcher is required.</p>
+<p>The remake gives mining a reward of its own. Look for orange ore bearing the ₿ mark. Each block you break with the Sunpick adds 200 sats, displayed as 0.000002 BTC, to your in-game mining total.</p>
+<p>These are new worlds with new characters. Accounts, items and balances from the original server do not carry over.</p>
+</div>
+</div>
+<img class="plate" src="/cavern.webp" loading="lazy" width="1600" height="900" alt="An explorer with a pickaxe overlooking a valley settlement from a lantern-lit cavern">
+<div class="tale">
+<div class="tag">Tales from the frontier</div>
+<h3>The light under the hill</h3>
+<p>At camp, the miners tell a story about the first tunnel between Vale and Ridge. Two crews started digging from opposite sides of the mountain. Every evening they stopped to listen for the sound of the other crew’s picks.</p>
+<p>On the seventh night they heard three knocks. The Vale crew broke through into a cavern bright enough to put out their torches. Orange seams ran across the walls, each one stamped with the same strange mark. There was no sign of the Ridge crew.</p>
+<p>When the miners returned to camp, a party from Ridge was already there. They had found the same chamber, heard the same three knocks and seen nobody on the other side.</p>
+<p>That’s why an old miner will tell you to bring a friend when you follow the blue marker into the caves. If you hear knocking, it helps to know where the other pick is.</p>
+</div>
+<div class="chapters">
+<div class="chapter">
+<div class="tag">Above ground</div><h3>Build a place to return to</h3>
+<p>Gather cedar, turn it into boards and build a workbench. Grow grain for food or sell it at the striped market stall. Save enough credits to claim an eight-by-eight plot and protect your workshop from other players.</p>
+<p>Your friends can explore alongside you, trade supplies and leave their own marks on the landscape. The world remembers the places you build and the blocks you take.</p>
+</div>
+<div class="chapter">
+<div class="tag">Below ground</div><h3>Follow the ore</h3>
+<p>Look for exposed blocks near camp before descending into the stone layers. Both worlds have their own ore supplies. Once another player mines a vein, you’ll need to find a new one.</p>
+<p>Press V to open your wallet. The guide explains how the game counts each break and which rewards can qualify for withdrawal.</p>
+<p class="notice">Withdrawals are closed. Current mining rewards have no cash value and won’t become withdrawable later.</p>
+</div>
+</div>
+<div class="links"><a href="/game">Play Now ▶</a><a href="/docs">Read the docs ↗</a></div>
+</div>
+</section>
+</body>
+</html>

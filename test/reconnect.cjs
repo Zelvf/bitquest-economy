@@ -30,6 +30,7 @@ async function test(){
   page.setDefaultTimeout(12000)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   await page.goto('http://127.0.0.1:'+server.address().port)
+  await page.locator('#playNow').click()
   await page.locator('#username').waitFor()
   assert.equal(connections.length,0)
   await require('./join.cjs')(page)

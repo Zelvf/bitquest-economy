@@ -31,12 +31,12 @@ async function createServer({dir=path.join(__dirname,'data')}={}){
  }
  function host(){return '127.0.0.1:'+server.address().port}
  const server=http.createServer((req,res)=>{
- const files={'/docs':'docs.html','/docs.js':'docs.js','/mining.js':'mining.js','/movement.js':'movement.js','/motion.js':'motion.js','/pack.js':'pack.js','/panels.js':'panels.js','/icon.svg':'icon.svg','/':'index.html','/terrain.js':'terrain.js','/wallet.js':'wallet.js','/client.js':'client.js','/render.js':'render.js'}
+ const files={'/cavern.webp':'cavern.webp','/game':'game.html','/frontier.webp':'frontier.webp','/landing.js':'landing.js','/docs':'docs.html','/docs.js':'docs.js','/mining.js':'mining.js','/movement.js':'movement.js','/motion.js':'motion.js','/pack.js':'pack.js','/panels.js':'panels.js','/icon.svg':'icon.svg','/':'index.html','/terrain.js':'terrain.js','/wallet.js':'wallet.js','/client.js':'client.js','/render.js':'render.js'}
  const route=req.url.split('?')[0]
  if(req.headers.host!==host()||req.method!=='GET'||!Object.hasOwn(files,route)){res.writeHead(404);res.end();return}
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"+host()+"; frame-ancestors 'none'; base-uri 'none'")
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff')
- res.setHeader('Content-Type',route==='/icon.svg'?'image/svg+xml':(route==='/'||route==='/docs')?'text/html; charset=utf-8':'text/javascript; charset=utf-8')
+ res.setHeader('Content-Type',route==='/icon.svg'?'image/svg+xml':route.endsWith('.webp')?'image/webp':(route==='/'||route==='/game'||route==='/docs')?'text/html; charset=utf-8':'text/javascript; charset=utf-8')
  res.end(fs.readFileSync(path.join(__dirname,'public',files[route])))
  })
  const sockets=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
